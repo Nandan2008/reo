@@ -10,11 +10,12 @@ import json
 import queue
 import threading
 import time
+import webbrowser
 from pathlib import Path
 
 import webview
 
-from . import providers
+from . import providers, workspace
 from .stats import session as stats
 
 PAGE = Path(__file__).resolve().parent / "hud" / "index.html"
@@ -34,9 +35,94 @@ class Bridge:
         # the object it exposes, and a window here sent it recursing through
         # the native widget tree until the stack ran out.
         self._pending = queue.Queue()
+        self._commands = queue.Queue()
         self._subtitle = ""
 
     # --- called from the page ---------------------------------------------
+
+    def send_command(self, text: str) -> bool:
+        """Receive a user prompt from the HUD command bar."""
+        if text and text.strip():
+            self._commands.put(text.strip())
+            return True
+        return False
+
+    def unmute(self) -> bool:
+        """Unmute recording endpoint if muted in Windows."""
+        try:
+            from .listen import ensure_unmuted
+            return ensure_unmuted()
+        except Exception:
+            return False
+
+    def get_jarvis_tools(self):
+        """Expose all 231 JARVIS tools to the frontend."""
+        try:
+            from .jarvis_bridge import get_jarvis_tools
+            return get_jarvis_tools()
+        except Exception as e:
+            return []
+
+    def execute_tool(self, name: str, args: dict):
+        """Execute a tool directly from the HUD UI."""
+        try:
+            from .tools import run_tool
+            return run_tool(name, args or {})
+        except Exception as e:
+            return f"Error: {e}"
+
+    def get_audit_log(self):
+        """Return real-time tool execution audit log."""
+        try:
+            from .tools import get_recent_audit_log
+            return get_recent_audit_log(50)
+        except Exception:
+            return []
+
+    def list_generated_sites(self):
+        """Return all websites generated in workspace directory."""
+        sites = []
+        try:
+            wdir = workspace.desk()
+            if wdir.exists():
+                for p in sorted(wdir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+                    if p.is_dir():
+                        index = p / "index.html"
+                        if index.exists():
+                            mtime = time.strftime("%Y-%m-%d %H:%M", time.localtime(index.stat().st_mtime))
+                            size_kb = round(index.stat().st_size / 1024.0, 1)
+                            sites.append({
+                                "name": p.name,
+                                "path": str(index),
+                                "modified": mtime,
+                                "size_kb": size_kb,
+                            })
+        except Exception as e:
+            print(f"  [webui] list_generated_sites error: {e}")
+        return sites
+
+    def get_site_html(self, name: str) -> str:
+        """Read and return index.html content of a generated site for live preview."""
+        try:
+            safe_name = Path(name).name
+            site_html = workspace.desk() / safe_name / "index.html"
+            if site_html.exists():
+                return site_html.read_text(encoding="utf-8", errors="replace")
+        except Exception as e:
+            return f"<h1>Error loading site: {e}</h1>"
+        return "<h1>Site not found</h1>"
+
+    def open_site(self, name: str) -> bool:
+        """Open a generated site in the default web browser."""
+        try:
+            safe_name = Path(name).name
+            site_html = workspace.desk() / safe_name / "index.html"
+            if site_html.exists():
+                webbrowser.open(site_html.as_uri())
+                return True
+        except Exception:
+            pass
+        return False
 
     def poll(self):
         """Everything the page wants, and never an exception.
@@ -98,6 +184,13 @@ class Display:
     def line(self, who: str, text: str) -> None:
         self.bridge._pending.put(["line", who, text])
 
+    def take_command(self) -> str | None:
+        """Consume the next command typed or clicked in the HUD."""
+        try:
+            return self.bridge._commands.get_nowait()
+        except queue.Empty:
+            return None
+
     def run(self, worker) -> None:
         threading.Thread(target=worker, daemon=True).start()
         # http_server serves the page from 127.0.0.1 instead of file://.
@@ -110,8 +203,26 @@ class Display:
         self.closed = True
 
 
+_last_device_time = 0.0
+_cached_device_rows = []
+
+
 def _device():
     """CPU, memory and power, with a percentage for the bar."""
+    global _last_device_time, _cached_device_rows
+    now = time.time()
+    # Cache hardware statistics for 1.0 second to avoid continuous WMI/kernel polling overhead
+    if now - _last_device_time < 1.0 and _cached_device_rows:
+        try:
+            from . import listen
+            mic_level = getattr(listen, "LATEST_MIC_LEVEL", 0.0)
+            for row in _cached_device_rows:
+                if row[0] == "MIC" and len(row) > 2:
+                    row[2] = min(100, int(mic_level * 2500))
+        except Exception:
+            pass
+        return _cached_device_rows
+
     try:
         import psutil
         battery = psutil.sensors_battery()
@@ -129,6 +240,16 @@ def _device():
         keys = providers.pool()
         if len(keys) > 1:
             rows.append(["KEYS", f"{keys.free()}/{len(keys)}"])
+        try:
+            from . import listen
+            mic_name = getattr(listen, "ACTIVE_MIC_NAME", "") or "Default Mic"
+            short_name = mic_name[:14] + "..." if len(mic_name) > 14 else mic_name
+            mic_level = getattr(listen, "LATEST_MIC_LEVEL", 0.0)
+            rows.append(["MIC", short_name, min(100, int(mic_level * 2500))])
+        except Exception:
+            pass
+        _cached_device_rows = rows
+        _last_device_time = now
         return rows
     except Exception:
         return [["CPU", "--"], ["MEM", "--"], ["PWR", "--"]]

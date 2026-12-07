@@ -84,6 +84,9 @@ SPEECH_SPEED = float(os.getenv("REO_SPEECH_SPEED", "1.15"))
 # is the worse mistake of the two.
 VOICE_MATCH = float(os.getenv("REO_VOICE_MATCH", "0.45"))
 
+# The input microphone: device name, index, "bluetooth", or blank for auto.
+MIC_DEVICE = os.getenv("REO_MIC_DEVICE", "").strip() or None
+
 SAMPLE_RATE = 16000
 SILENCE_THRESHOLD = float(os.getenv("REO_SILENCE_THRESHOLD", "0.01"))
 # A recording whose loudest moment is below this never reaches Whisper, which
@@ -109,7 +112,7 @@ HOTKEY_SILENCE_SECONDS = float(os.getenv("REO_HOTKEY_SILENCE_SECONDS", "1.5"))
 # How long a pause before reo quietly starts transcribing what it has so far.
 # If he carries on talking the attempt is binned and nothing is lost; if he
 # has finished, the words are ready by the time the silence is up.
-EARLY_GUESS_SECONDS = float(os.getenv("REO_EARLY_GUESS_SECONDS", "0.45"))
+EARLY_GUESS_SECONDS = float(os.getenv("REO_EARLY_GUESS_SECONDS", "0.35"))
 # How much of what came *before* the key press to keep. Opening the microphone
 # takes half a second on this laptop, and that half second used to be cut off
 # the front of the first word.

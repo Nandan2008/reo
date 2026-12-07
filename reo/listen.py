@@ -41,6 +41,169 @@ MISSED = {
 }
 
 
+BLUETOOTH_KEYWORDS = (
+    "bluetooth", "bth", "hands-free", "headset", "buds", "nord",
+    "airpods", "wireless", "audio gateway", "ag audio",
+)
+
+ACTIVE_MIC_NAME = ""
+LATEST_MIC_LEVEL = 0.0
+
+
+def list_input_devices():
+    """Return all audio input devices discovered by sounddevice."""
+    inputs = []
+    try:
+        devices = sd.query_devices()
+    except Exception:
+        return []
+    for idx, d in enumerate(devices):
+        if d.get("max_input_channels", 0) > 0:
+            inputs.append({
+                "index": idx,
+                "name": d.get("name", ""),
+                "hostapi": d.get("hostapi", 0),
+                "channels": d.get("max_input_channels", 0),
+                "samplerate": d.get("default_samplerate", config.SAMPLE_RATE),
+            })
+    return inputs
+
+
+def ensure_unmuted() -> bool:
+    """If running on Windows and the default recording endpoint is muted, unmute it."""
+    try:
+        import comtypes
+        from comtypes import GUID, COMMETHOD, HRESULT, IUnknown
+        from ctypes import POINTER, c_int, c_uint, c_float
+        from ctypes.wintypes import DWORD, BOOL
+
+        CLSID_MMDeviceEnumerator = GUID('{BCDE0395-E52F-467C-8E3D-C4579291692E}')
+        IID_IAudioEndpointVolume = GUID('{5CDF2C82-841E-4546-9722-0CF74078229A}')
+
+        class IAudioEndpointVolume(IUnknown):
+            _iid_ = IID_IAudioEndpointVolume
+            _methods_ = [
+                COMMETHOD([], HRESULT, 'RegisterControlChangeNotify'),
+                COMMETHOD([], HRESULT, 'UnregisterControlChangeNotify'),
+                COMMETHOD([], HRESULT, 'GetChannelCount', (['out'], POINTER(c_uint), 'pnChannelCount')),
+                COMMETHOD([], HRESULT, 'SetMasterVolumeLevel'),
+                COMMETHOD([], HRESULT, 'SetMasterVolumeLevelScalar', (['in'], c_float, 'fLevel'), (['in'], POINTER(GUID), 'pguidEventContext')),
+                COMMETHOD([], HRESULT, 'GetMasterVolumeLevel'),
+                COMMETHOD([], HRESULT, 'GetMasterVolumeLevelScalar', (['out'], POINTER(c_float), 'pfLevel')),
+                COMMETHOD([], HRESULT, 'SetChannelVolumeLevel'),
+                COMMETHOD([], HRESULT, 'SetChannelVolumeLevelScalar'),
+                COMMETHOD([], HRESULT, 'GetChannelVolumeLevel'),
+                COMMETHOD([], HRESULT, 'GetChannelVolumeLevelScalar'),
+                COMMETHOD([], HRESULT, 'SetMute', (['in'], BOOL, 'bMute'), (['in'], POINTER(GUID), 'pguidEventContext')),
+                COMMETHOD([], HRESULT, 'GetMute', (['out'], POINTER(BOOL), 'pbMute')),
+            ]
+
+        class IMMDevice(IUnknown):
+            _iid_ = GUID('{D666063F-1587-4E43-81F1-B948E807363F}')
+            _methods_ = [
+                COMMETHOD([], HRESULT, 'Activate', (['in'], POINTER(GUID), 'iid'), (['in'], DWORD, 'dwClsCtx'), (['in'], c_int, 'pActivationParams'), (['out'], POINTER(POINTER(IAudioEndpointVolume)), 'ppInterface')),
+            ]
+
+        class IMMDeviceEnumerator(IUnknown):
+            _iid_ = GUID('{A95664D2-9614-4F35-A746-DE8DB63617E6}')
+            _methods_ = [
+                COMMETHOD([], HRESULT, 'EnumAudioEndpoints'),
+                COMMETHOD([], HRESULT, 'GetDefaultAudioEndpoint', (['in'], c_int, 'dataFlow'), (['in'], c_int, 'role'), (['out'], POINTER(POINTER(IMMDevice)), 'ppDevice')),
+            ]
+
+        enum = comtypes.CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, comtypes.CLSCTX_INPROC_SERVER)
+        dev = enum.GetDefaultAudioEndpoint(1, 1)  # capture, console
+        vol = dev.Activate(IID_IAudioEndpointVolume, comtypes.CLSCTX_INPROC_SERVER, 0)
+        if vol.GetMute():
+            vol.SetMute(0, None)
+            print("  [listen] microphone was muted in Windows; unmuted it automatically")
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def pick_input_device(preference: str | int | None = None) -> int | None:
+    """Find the best audio input device index based on preference or auto-detection.
+
+    1. If `preference` (or `config.MIC_DEVICE`) is specified:
+       - If an int or int string, return that device index if valid.
+       - If a substring, search device names case-insensitively.
+         Prefers host APIs in order: WASAPI (2) > MME (0) > DirectSound (1).
+         Excludes WDM-KS (3) because PortAudio on Windows lacks blocking read support.
+    2. If no preference is given (or preference is "auto" / "bluetooth"):
+       - Auto-detect any connected Bluetooth/headset microphone.
+       - Prefer WASAPI / MME / DirectSound host APIs.
+    3. Return None to default to the system input device if no match is found.
+    """
+    pref = preference if preference is not None else config.MIC_DEVICE
+    try:
+        devices = sd.query_devices()
+    except Exception:
+        return None
+
+    # Exact index
+    if pref is not None:
+        try:
+            idx = int(pref)
+            if 0 <= idx < len(devices) and devices[idx].get("max_input_channels", 0) > 0:
+                return idx
+        except (ValueError, TypeError):
+            pass
+
+    # Search candidates
+    matches = []
+    is_auto = pref is None or str(pref).strip().lower() in ("auto", "bluetooth", "bt")
+    pref_str = "" if is_auto else str(pref).strip().lower()
+
+    for idx, d in enumerate(devices):
+        if d.get("max_input_channels", 0) <= 0:
+            continue
+        hostapi = d.get("hostapi", 0)
+        # PortAudio on Windows never supports blocking stream reads on WDM-KS devices
+        if hostapi == 3:
+            continue
+
+        name = d.get("name", "").lower()
+        matched = False
+        if not is_auto:
+            if pref_str in name:
+                matched = True
+        else:
+            if any(kw in name for kw in BLUETOOTH_KEYWORDS):
+                matched = True
+
+        if matched:
+            # Score hostapi: WASAPI (2) > MME (0) > DirectSound (1)
+            api_score = {2: 4, 0: 3, 1: 2}.get(hostapi, 1)
+            matches.append((api_score, idx, d.get("name", "")))
+
+    if matches:
+        matches.sort(key=lambda m: m[0], reverse=True)
+        return matches[0][1]
+
+    return None
+
+
+def open_input_stream(device=None, **kwargs):
+    """Open an sd.InputStream with the specified or auto-detected device,
+    falling back cleanly to system default if the preferred device fails."""
+    target = device if device is not None else pick_input_device()
+
+    if target is not None:
+        try:
+            stream = sd.InputStream(device=target, **kwargs)
+            return stream
+        except Exception as e:
+            try:
+                name = sd.query_devices(target).get("name", f"device #{target}")
+            except Exception:
+                name = f"device #{target}"
+            print(f"  [listen] input device {target} ({name}) failed ({e}); falling back to default")
+
+    return sd.InputStream(device=None, **kwargs)
+
+
 def _shut(stream) -> None:
     """Close a stream without caring whether it is still alive.
 
@@ -92,6 +255,7 @@ class Microphone:
         self._stream = None
         self._reader = None
         self._closing = threading.Event()
+        self._pumped = 0
 
     @property
     def running(self) -> bool:
@@ -103,8 +267,10 @@ class Microphone:
             return True
         _shut(self._stream)
         self._stream = None
+        ensure_unmuted()
+        target = pick_input_device()
         try:
-            stream = sd.InputStream(samplerate=config.SAMPLE_RATE, channels=1,
+            stream = open_input_stream(device=target, samplerate=config.SAMPLE_RATE, channels=1,
                                     dtype="float32", blocksize=BLOCK_SAMPLES)
             stream.start()
         except Exception as e:
@@ -117,6 +283,18 @@ class Microphone:
         self._reader = threading.Thread(target=self._pump, daemon=True,
                                         name="microphone")
         self._reader.start()
+
+        if hasattr(stream, "device"):
+            def _resolve_mic_name():
+                try:
+                    dev_idx = getattr(stream, "device", target)
+                    if dev_idx is not None:
+                        dev_info = sd.query_devices(dev_idx)
+                        global ACTIVE_MIC_NAME
+                        ACTIVE_MIC_NAME = dev_info.get('name', f"device #{dev_idx}")
+                except Exception:
+                    pass
+            threading.Thread(target=_resolve_mic_name, daemon=True, name="mic-name-resolver").start()
         return True
 
     def _pump(self) -> None:
@@ -132,8 +310,14 @@ class Microphone:
                     print(f"  [listen] the microphone stopped ({e})")
                 break
             block = data.copy()
+            try:
+                global LATEST_MIC_LEVEL
+                LATEST_MIC_LEVEL = float(np.sqrt(np.mean(block ** 2)))
+            except Exception:
+                pass
             talking = speaking()
             with self._lock:
+                self._pumped += 1
                 if self._live is not None:
                     self._live.put(block)
                 elif not talking:
@@ -231,6 +415,8 @@ class Listener:
     # has them.
     missed = ""              # why the last command came to nothing
     heard_by = ""            # "groq" or "here", so the log says which
+    # heard_by must have a sane default so _longest() gives the right ceiling
+    # on the very first recording, before any transcription has set it.
     last_level = 0.0         # how loud he was, 0 to 1
     last_voice = 0.0         # seconds of it the detector called speech
     heard_nothing = False    # the device handed back digital zero
@@ -249,6 +435,7 @@ class Listener:
         self.detected = False
         self.transcribe_seconds = 0.0    # what the last transcription cost
         self.missed = ""                 # why the last one came to nothing
+        self.heard_by = "groq" if config.HEARING == "hosted" else "here"
         self.last_level = 0.0            # how loud he was, 0 to 1
         self.last_voice = 0.0            # seconds the detector called speech
         self._warm_up()
@@ -503,8 +690,9 @@ class Listener:
             return ""
         clean = au.normalize(raw)
         text = self._hosted(clean) if config.HEARING == "hosted" else None
-        self.heard_by = "groq"
-        if text is None:
+        if text is not None:
+            self.heard_by = "groq"
+        else:
             self.heard_by = "here"
             text = self._here(clean)
         if au.looks_hallucinated(text):

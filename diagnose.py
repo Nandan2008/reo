@@ -7,6 +7,7 @@ import sounddevice as sd
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from reo import config
+from reo.listen import list_input_devices, open_input_stream, pick_input_device, BLUETOOTH_KEYWORDS
 from reo.text import normalize
 
 BLOCK = 0.1
@@ -21,8 +22,43 @@ PHRASE = "Reo, open Claude and tell me the weather in Hyderabad"
 
 
 def meter():
-    print(f"Default input : {sd.query_devices(kind='input')['name']}")
-    print(f"Threshold     : {config.SILENCE_THRESHOLD}")
+    print("=== Reo Microphone Diagnostics ===")
+    try:
+        default_dev = sd.query_devices(kind='input')
+        def_name = default_dev.get('name', 'Unknown')
+    except Exception:
+        def_name = 'Unknown'
+    print(f"Default system input : {def_name}")
+    print(f"Configured device    : {config.MIC_DEVICE or '(auto / default)'}")
+
+    # List all input devices
+    inputs = list_input_devices()
+    print("\nDetected input devices:")
+    bt_found = []
+    for d in inputs:
+        is_bt = any(kw in d['name'].lower() for kw in BLUETOOTH_KEYWORDS)
+        tag = " [Bluetooth/Headset]" if is_bt else ""
+        print(f"  [{d['index']:2d}] {d['name']}{tag} (API: {d['hostapi']}, Rate: {int(d['samplerate'])}Hz)")
+        if is_bt:
+            bt_found.append(d)
+
+    chosen = pick_input_device()
+    if chosen is not None:
+        try:
+            cname = sd.query_devices(chosen).get("name", f"device #{chosen}")
+        except Exception:
+            cname = f"device #{chosen}"
+        print(f"\nReo selected device  : [{chosen}] {cname}")
+    else:
+        print(f"\nReo selected device  : System Default ({def_name})")
+
+    if bt_found:
+        print("\nNote: Bluetooth device detected!")
+        print("Tip: If your Bluetooth mic is quiet or not picking up, ensure it is set as the")
+        print("     'Default Device' or 'Default Communication Device' in Windows Sound Settings,")
+        print("     or set REO_MIC_DEVICE in .env with its name or index.")
+
+    print(f"\nThreshold            : {config.SILENCE_THRESHOLD}")
     print()
     print("When you press Enter, this records for 6 seconds.")
     print(f'Say this, clearly, close to the laptop:  "{PHRASE}"')
@@ -37,8 +73,8 @@ def meter():
 
     block = int(config.SAMPLE_RATE * BLOCK)
     frames, levels = [], []
-    with sd.InputStream(samplerate=config.SAMPLE_RATE, channels=1,
-                        dtype="float32", blocksize=block) as stream:
+    with open_input_stream(device=chosen, samplerate=config.SAMPLE_RATE, channels=1,
+                           dtype="float32", blocksize=block) as stream:
         for i in range(int(SECONDS / BLOCK)):
             data, _ = stream.read(block)
             frames.append(data.copy())
@@ -125,8 +161,47 @@ def transcribe(audio):
         print("They disagree, so the accent or the microphone is the limit here,")
         print("not the model alone. Add the words it got wrong to REO_VOCABULARY.")
 
+    return seen
+
+
+def suggest_env(levels, seen):
+    """Print a recommended .env snippet based on what was measured."""
+    peak, quiet = max(levels), float(np.median(levels))
+
+    print()
+    print("--- Suggested .env snippet (copy what applies) ---")
+    print()
+
+    # Silence threshold
+    if peak < config.SILENCE_THRESHOLD:
+        threshold = max(peak / 3, 0.0005)
+    elif quiet > config.SILENCE_THRESHOLD:
+        threshold = (peak + quiet) / 2
+    else:
+        threshold = max(quiet * 2.5, 0.0015)
+    print(f"REO_SILENCE_THRESHOLD={threshold:.4f}")
+
+    # Best model: the one that got the most words right
+    if seen:
+        best_name = seen[0][0]
+        for name, label, text in seen:
+            if label == "+vocab" and text.strip():
+                best_name = name
+                break
+        if best_name != config.WHISPER_MODEL:
+            print(f"REO_WHISPER_MODEL={best_name}")
+
+    # Vocabulary hint
+    if config.VOCABULARY:
+        print(f"REO_VOCABULARY={config.VOCABULARY}")
+    else:
+        print(f"# REO_VOCABULARY=Reo,Claude,Hyderabad  (add words it gets wrong)")
+
+    print()
+
 
 if __name__ == "__main__":
     audio, levels = meter()
     verdict(levels)
-    transcribe(audio)
+    seen = transcribe(audio)
+    suggest_env(levels, seen)

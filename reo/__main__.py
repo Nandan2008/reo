@@ -509,18 +509,28 @@ def _loop(listener, brain, waker, toggle, combination, ui):
         try:
             if ui:
                 ui.set_state("idle")
-            if toggle:
-                if not toggle.listening:
-                    print(f"\n[Press {combination} to start listening]")
-                    toggle.wait_until_listening()
-                if ui:
-                    ui.set_state("listening")
-                started = time.time()
-                # Pressing the key again ends the recording and answers what was
-                # said. It used to throw the words away, which looked like reo
-                # ignoring you entirely.
-                text = listener.listen(stop_now=lambda: not toggle.listening)
-                heard_in = time.time() - started
+            cmd = ui.take_command() if (ui and hasattr(ui, "take_command")) else None
+            if cmd:
+                text = cmd
+                heard_in = 0.0
+            elif toggle:
+                while not toggle.listening and not (ui and ui.closed):
+                    cmd = ui.take_command() if (ui and hasattr(ui, "take_command")) else None
+                    if cmd:
+                        break
+                    time.sleep(0.04)
+                if cmd:
+                    text = cmd
+                    heard_in = 0.0
+                else:
+                    if ui:
+                        ui.set_state("listening")
+                    started = time.time()
+                    # Pressing the key again ends the recording and answers what was
+                    # said. It used to throw the words away, which looked like reo
+                    # ignoring you entirely.
+                    text = listener.listen(stop_now=lambda: not toggle.listening)
+                    heard_in = time.time() - started
             elif waker:
                 print(f'\n[Listening for "{woken_by()}"]')
                 text = waker.wait()

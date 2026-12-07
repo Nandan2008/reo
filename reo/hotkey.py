@@ -21,6 +21,7 @@ class Toggle:
         # who wants to know that - reo being told to stop talking, say -
         # remembers the count and watches for it to change.
         self._presses = 0
+        self._press_lock = threading.Lock()
         self._on_change = on_change
         self._listener = keyboard.GlobalHotKeys({config.HOTKEY: self._flip})
         self._listener.daemon = True
@@ -37,6 +38,10 @@ class Toggle:
 
     @property
     def presses(self) -> int:
+        lock = getattr(self, "_press_lock", None)
+        if lock is not None:
+            with lock:
+                return self._presses
         return self._presses
 
     def listen_now(self) -> None:
@@ -52,7 +57,12 @@ class Toggle:
             self._on_change(True)
 
     def _flip(self) -> None:
-        self._presses += 1
+        lock = getattr(self, "_press_lock", None)
+        if lock is not None:
+            with lock:
+                self._presses += 1
+        else:
+            self._presses += 1
         if self._on.is_set():
             self._on.clear()
         else:

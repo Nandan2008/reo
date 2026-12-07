@@ -6,3 +6,8 @@ reo.log
 memory.json
 chats.jsonl
 voiceprint.json
+data/
+ui/node_modules/
+*.db
+*.sqlite
+*.last

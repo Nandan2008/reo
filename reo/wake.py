@@ -12,6 +12,7 @@ from faster_whisper import WhisperModel
 
 from . import audio as au
 from . import config
+from .listen import open_input_stream, pick_input_device
 from .text import normalize
 
 BLOCK_SECONDS = 0.1
@@ -85,8 +86,8 @@ class WakeListener:
         lead_in = collections.deque(maxlen=int(LEAD_IN_SECONDS / BLOCK_SECONDS))
         frames, speaking, silent = [], False, 0
 
-        with sd.InputStream(samplerate=config.SAMPLE_RATE, channels=1,
-                            dtype="float32", blocksize=block) as stream:
+        with open_input_stream(samplerate=config.SAMPLE_RATE, channels=1,
+                               dtype="float32", blocksize=block) as stream:
             while True:
                 data, _ = stream.read(block)
                 loud = float(np.sqrt(np.mean(data ** 2))) > config.SILENCE_THRESHOLD

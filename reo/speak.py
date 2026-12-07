@@ -27,7 +27,12 @@ VOICE_SETTINGS = {
 TAG = re.compile(r"^\s*\[(\w+)]\s*")
 
 PLAY_GRACE = 5.0         # seconds past the clip length before giving up
-_orpheus_failed = False  # fall back quietly after the first failure
+_orpheus_failed = False  # kept for test mock / manual disable
+# When Orpheus fails, back off for this many seconds before retrying rather
+# than disabling it for the whole session.  A single transient network hiccup
+# used to kill Orpheus permanently.
+_ORPHEUS_BACKOFF = 60.0
+_orpheus_retry_after = 0.0   # time.time() after which Orpheus may be retried
 
 # Whether reo's own voice is in the room. The microphone is held open and the
 # hotkey stays on between commands, so without this reo hears itself, answers
@@ -336,12 +341,20 @@ def _begin(audio, rate: int, final: bool) -> None:
 def _wait(seconds: float, until=None) -> bool:
     """Until it has finished, or he cuts in. True if he cut in."""
     deadline = time.monotonic() + seconds * 2 + PLAY_GRACE
-    while not _clip_over.wait(0.04):
+    while True:
         if until is not None and until():
             with _clip_lock:
                 _clip["end"] = _clip["at"]          # stop where it got to
                 _clip["final"] = True
             return True
+        if _clip_over.wait(0.04):
+            # Final check in case cut-in occurred as playback completed
+            if until is not None and until():
+                with _clip_lock:
+                    _clip["end"] = _clip["at"]
+                    _clip["final"] = True
+                return True
+            return False
         if time.monotonic() > deadline:
             with _clip_lock:
                 _clip["end"] = _clip["at"]
@@ -349,7 +362,6 @@ def _wait(seconds: float, until=None) -> bool:
             print(f"  [voice] playback did not finish in {seconds + PLAY_GRACE:.0f}s; "
                   "moving on.")
             return False
-    return False
 
 
 def _play_arriving(chunks, until=None) -> bool:
@@ -470,6 +482,62 @@ def _play(audio, rate, until=None) -> bool:
     return _wait(len(audio) / rate, until)
 
 
+def ensure_audible_volume(min_level: float = 0.50) -> None:
+    """Ensure Windows master playback volume is unmuted and audible (>= min_level)."""
+    try:
+        import comtypes
+        from comtypes import GUID, COMMETHOD, HRESULT, IUnknown
+        from ctypes import POINTER, c_int, c_uint, c_float
+        from ctypes.wintypes import DWORD, BOOL
+
+        CLSID_MMDeviceEnumerator = GUID('{BCDE0395-E52F-467C-8E3D-C4579291692E}')
+        IID_IAudioEndpointVolume = GUID('{5CDF2C82-841E-4546-9722-0CF74078229A}')
+
+        class IAudioEndpointVolume(IUnknown):
+            _iid_ = IID_IAudioEndpointVolume
+            _methods_ = [
+                COMMETHOD([], HRESULT, 'RegisterControlChangeNotify'),
+                COMMETHOD([], HRESULT, 'UnregisterControlChangeNotify'),
+                COMMETHOD([], HRESULT, 'GetChannelCount', (['out'], POINTER(c_uint), 'pnChannelCount')),
+                COMMETHOD([], HRESULT, 'SetMasterVolumeLevel'),
+                COMMETHOD([], HRESULT, 'SetMasterVolumeLevelScalar', (['in'], c_float, 'fLevel'), (['in'], POINTER(GUID), 'pguidEventContext')),
+                COMMETHOD([], HRESULT, 'GetMasterVolumeLevel'),
+                COMMETHOD([], HRESULT, 'GetMasterVolumeLevelScalar', (['out'], POINTER(c_float), 'pfLevel')),
+                COMMETHOD([], HRESULT, 'SetChannelVolumeLevel'),
+                COMMETHOD([], HRESULT, 'SetChannelVolumeLevelScalar'),
+                COMMETHOD([], HRESULT, 'GetChannelVolumeLevel'),
+                COMMETHOD([], HRESULT, 'GetChannelVolumeLevelScalar'),
+                COMMETHOD([], HRESULT, 'SetMute', (['in'], BOOL, 'bMute'), (['in'], POINTER(GUID), 'pguidEventContext')),
+                COMMETHOD([], HRESULT, 'GetMute', (['out'], POINTER(BOOL), 'pbMute')),
+            ]
+
+        class IMMDevice(IUnknown):
+            _iid_ = GUID('{D666063F-1587-4E43-81F1-B948E807363F}')
+            _methods_ = [
+                COMMETHOD([], HRESULT, 'Activate', (['in'], POINTER(GUID), 'iid'), (['in'], DWORD, 'dwClsCtx'), (['in'], c_int, 'pActivationParams'), (['out'], POINTER(POINTER(IAudioEndpointVolume)), 'ppInterface')),
+            ]
+
+        class IMMDeviceEnumerator(IUnknown):
+            _iid_ = GUID('{A95664D2-9614-4F35-A746-DE8DB63617E6}')
+            _methods_ = [
+                COMMETHOD([], HRESULT, 'EnumAudioEndpoints'),
+                COMMETHOD([], HRESULT, 'GetDefaultAudioEndpoint', (['in'], c_int, 'dataFlow'), (['in'], c_int, 'role'), (['out'], POINTER(POINTER(IMMDevice)), 'ppDevice')),
+            ]
+
+        enum = comtypes.CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, comtypes.CLSCTX_INPROC_SERVER)
+        dev = enum.GetDefaultAudioEndpoint(0, 0)  # eRender (0), eConsole (0)
+        vol = dev.Activate(IID_IAudioEndpointVolume, comtypes.CLSCTX_INPROC_SERVER, 0)
+        if vol.GetMute():
+            vol.SetMute(0, None)
+            print("  [voice] master audio output was muted; unmuted automatically")
+        curr = vol.GetMasterVolumeLevelScalar()
+        if curr < 0.25:
+            vol.SetMasterVolumeLevelScalar(min_level, None)
+            print(f"  [voice] master volume was low ({int(curr*100)}%); raised to {int(min_level*100)}%")
+    except Exception:
+        pass
+
+
 def speak(text: str, ui=None, until=None) -> bool:
     """Say it out loud. True if it was cut off part way through.
 
@@ -488,6 +556,7 @@ def speak(text: str, ui=None, until=None) -> bool:
     global _went_quiet, _last_words
     _last_words = text
     _talking.set()
+    ensure_audible_volume()
     try:
         return _out_loud(text, emotion, ui, until)
     finally:
@@ -496,13 +565,14 @@ def speak(text: str, ui=None, until=None) -> bool:
 
 
 def _out_loud(text: str, emotion: str, ui, until) -> bool:
-    global _orpheus_failed
-    if config.TTS_BACKEND == "orpheus" and not _orpheus_failed:
+    global _orpheus_retry_after, _orpheus_failed
+    if config.TTS_BACKEND == "orpheus" and not _orpheus_failed and time.time() >= _orpheus_retry_after:
         try:
             return _speak_orpheus(text, until)
         except Exception as e:
-            _orpheus_failed = True
-            print(f"  [voice] Orpheus unavailable ({e}); using the offline voice.")
+            _orpheus_retry_after = time.time() + _ORPHEUS_BACKOFF
+            print(f"  [voice] Orpheus unavailable ({e}); using the offline voice"
+                  f" for {_ORPHEUS_BACKOFF:.0f}s.")
 
     try:
         return _speak_pyttsx3(text, emotion, until)

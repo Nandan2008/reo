@@ -28,6 +28,10 @@ FORBIDDEN = [
     (r"-recurse[^|]*\bc:\\(\s|$|\*)", "recursively deleting the system drive"),
     (r"\bnet\s+user\b[^|]*\/(add|delete)", "adding or deleting a Windows account"),
     (r"\breg\b\s+delete\b[^|]*hklm", "deleting machine-wide registry keys"),
+    # Bypass vectors: encoded commands and cmd /c wrappers could slip past
+    # the substring checks above.
+    (r"-e(ncodedcommand)?\s", "running an encoded command"),
+    (r"\bcmd\b[^|]*/c\b", "shelling out through cmd"),
 ]
 
 # Allowed, but it has to say what it is about to do and hear yes first.

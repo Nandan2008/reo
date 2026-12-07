@@ -129,7 +129,7 @@ class WokenBy(unittest.TestCase):
 
 class NoiseFilter(unittest.TestCase):
     def test_rejects_noise(self):
-        for said in ["", ".", " . ", "...", " ?!", "  "]:
+        for said in ["", ".", " . ", "...", " ?!", "  ", "dine", "Class.", "dine."]:
             with self.subTest(said=said):
                 self.assertFalse(is_speech(said))
 
@@ -3273,9 +3273,10 @@ class KnowingWhatItIs(unittest.TestCase):
 
     def test_asking_about_itself_is_tried_before_anything_else(self):
         """"What can you do" must not be read as a command to do something."""
-        self.assertIn("ABOUT", open(
-            Path(__file__).resolve().parent.parent / "reo" / "fastpath.py",
-            encoding="utf-8").read().split("COMPILED = ")[1][:80])
+        path = Path(__file__).resolve().parent.parent / "reo" / "fastpath.py"
+        with open(path, encoding="utf-8") as fh:
+            content = fh.read()
+        self.assertIn("ABOUT", content.split("COMPILED = ")[1][:80])
 
 
 class OneNameNotThree(unittest.TestCase):
@@ -5141,6 +5142,275 @@ class TheLoopOnlyAnswersHim(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()):
             main.handle(brain, "forget my voice", None, 0.0, listener, None)
         self.assertEqual(forgot, [True])
+
+
+class AgenticAndVisualCapabilities(unittest.TestCase):
+    """Automated agentic tools: research paper extraction, Antigravity automation,
+    full website generation, visual cursor feedback, and multi-step routing."""
+
+    def test_fetch_research_paper_empty_topic(self):
+        self.assertIn("Say which research topic", tools.fetch_research_paper(""))
+
+    def test_fetch_research_paper_parses_and_writes_dossier(self):
+        sample_atom = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<feed xmlns="http://www.w3.org/2005/Atom">\n'
+            '  <entry>\n'
+            '    <id>http://arxiv.org/abs/2301.00001v1</id>\n'
+            '    <published>2023-01-01T00:00:00Z</published>\n'
+            '    <title>Quantum Neural Networks for Audio</title>\n'
+            '    <summary>This paper proposes QNNs for real-time speech processing.</summary>\n'
+            '    <author><name>Alice Smith</name></author>\n'
+            '    <author><name>Bob Jones</name></author>\n'
+            '  </entry>\n'
+            '</feed>'
+        )
+        home = Path(tempfile.mkdtemp(prefix="reo-paper-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        fake_client = SimpleNamespace(
+            get=lambda url: SimpleNamespace(status_code=200, text=sample_atom)
+        )
+        with mock.patch.object(config, "WORKSPACE", str(home)), \
+             mock.patch.object(tools, "_client", lambda timeout=12: fake_client):
+            res = tools.fetch_research_paper("quantum neural networks")
+            self.assertIn("Quantum Neural Networks for Audio", res)
+            self.assertIn("Alice Smith", res)
+            dossiers = list(home.glob("research_*.md"))
+            self.assertEqual(len(dossiers), 1)
+            content = dossiers[0].read_text(encoding="utf-8")
+            self.assertIn("Quantum Neural Networks for Audio", content)
+            self.assertIn("Abstract & Core Findings", content)
+
+    def test_prompt_antigravity_empty_prompt_generates_continuation(self):
+        with mock.patch("reo.keys._powershell", lambda script, env=None: "PROMPTED"):
+            res = tools.prompt_antigravity("")
+            self.assertIn("Sent prompt to Antigravity", res)
+            self.assertIn("Continue from where you left off", res)
+
+    def test_prompt_antigravity_executes_script(self):
+        with mock.patch("reo.keys._powershell", lambda script, env=None: "PROMPTED"):
+            res = tools.prompt_antigravity("write a unit test")
+            self.assertIn("Sent prompt to Antigravity", res)
+
+    def test_build_site_empty_html(self):
+        self.assertIn("Provide the HTML content", tools.build_site("my_site", ""))
+
+    def test_build_site_creates_files_and_opens_preview(self):
+        import webbrowser
+        home = Path(tempfile.mkdtemp(prefix="reo-site-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        opened = []
+        with mock.patch.object(config, "WORKSPACE", str(home)), \
+             mock.patch.object(webbrowser, "open", lambda url: opened.append(url)):
+            res = tools.build_site(
+                "portfolio",
+                "<!DOCTYPE html><html><head><title>Test</title></head><body><h1>Hello</h1></body></html>",
+                "h1 { color: #19d2e6; }",
+                "console.log('loaded');"
+            )
+            self.assertIn("Built website 'portfolio'", res)
+            site_dir = home / "portfolio"
+            self.assertTrue((site_dir / "index.html").exists())
+            self.assertTrue((site_dir / "style.css").exists())
+            self.assertTrue((site_dir / "script.js").exists())
+            html_text = (site_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn("style.css", html_text)
+            self.assertIn("script.js", html_text)
+            self.assertEqual(len(opened), 1)
+
+    def test_build_site_auto_elevates_minimal_html(self):
+        import webbrowser
+        home = Path(tempfile.mkdtemp(prefix="reo-site-elev-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        opened = []
+        with mock.patch.object(config, "WORKSPACE", str(home)), \
+             mock.patch.object(webbrowser, "open", lambda url: opened.append(url)):
+            res = tools.build_site("bakery_shop", "<h1>Sweet Crumbs Bakery</h1><p>Fresh daily breads.</p>")
+            self.assertIn("Built website 'bakery_shop'", res)
+            site_dir = home / "bakery_shop"
+            html_text = (site_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn("Sweet Crumbs Bakery", html_text)
+            self.assertIn("style.css", html_text)
+            css_text = (site_dir / "style.css").read_text(encoding="utf-8")
+            self.assertTrue(len(css_text) > 200)
+
+    def test_build_site_recovers_from_truncated_arguments(self):
+        import webbrowser
+        home = Path(tempfile.mkdtemp(prefix="reo-site-trunc-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        opened = []
+        corrupted_html = '<!DOCTYPE html><html><head><link rel="stylesheet" href="style.css"> ... c="script.js"></script></body></html> [3055 characters, sent in full]'
+        corrupted_css = 'body { background: #fff; ... } [3055 characters, sent in full]'
+        with mock.patch.object(config, "WORKSPACE", str(home)), \
+             mock.patch.object(webbrowser, "open", lambda url: opened.append(url)):
+            res = tools.build_site("artisan_coffee", corrupted_html, corrupted_css, "console.log('test');")
+            self.assertIn("Built website 'artisan_coffee'", res)
+            site_dir = home / "artisan_coffee"
+            html_text = (site_dir / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("[3055 characters", html_text)
+            self.assertIn("Artisan Coffee", html_text)
+            self.assertIn("style.css", html_text)
+            css_text = (site_dir / "style.css").read_text(encoding="utf-8")
+            self.assertNotIn("[3055 characters", css_text)
+            self.assertTrue(len(css_text) > 500)
+
+    def test_fastpath_multistep_youtube_with_browser_and_ordinals(self):
+        opened_apps = []
+        with mock.patch("reo.apps.open_app", lambda a: opened_apps.append(a) or f"Opened {a}"), \
+             mock.patch.object(tools, "play_youtube",
+                               lambda q, position=1: f"Playing pos={position} for {q}"):
+            res1 = fastpath.answer(
+                "open brave and open youtube and search mbg and click on the first video"
+            )
+            self.assertEqual(res1, "Playing pos=1 for mbg")
+            self.assertEqual(opened_apps, ["brave"])
+
+            res2 = fastpath.answer("open youtube and search mbg and click on the first video")
+            self.assertEqual(res2, "Playing pos=1 for mbg")
+
+            res3 = fastpath.answer("search lofi on youtube and play the 2nd video")
+            self.assertEqual(res3, "Playing pos=2 for lofi")
+
+    def test_fastpath_research_paper_routing(self):
+        with mock.patch.object(tools, "fetch_research_paper",
+                               lambda q: f"Dossier for {q}"):
+            res = fastpath.answer("bring me research papers on quantum computing")
+            self.assertEqual(res, "Dossier for quantum computing")
+
+    def test_fastpath_antigravity_prompt_routing(self):
+        with mock.patch.object(tools, "prompt_antigravity",
+                               lambda p="": f"Sent: {p}"):
+            res = fastpath.answer("prompt antigravity: write tests")
+            self.assertEqual(res, "Sent: write tests")
+            res_cont = fastpath.answer("continue prompting")
+            self.assertEqual(res_cont, "Sent: ")
+            res_cont2 = fastpath.answer("continue prompting in antigravity")
+            self.assertEqual(res_cont2, "Sent: ")
+
+    def test_fastpath_build_site_routing(self):
+        built = []
+        with mock.patch.object(tools, "build_site",
+                               lambda name, html="", css="", js="": built.append((name, html)) or f"Built site '{name}'"):
+            res1 = fastpath.answer("build a coffee shop site for me")
+            self.assertIn("Built site", res1)
+            self.assertTrue(len(built) >= 1)
+            self.assertEqual(built[0][0], "coffee_shop")
+
+            built.clear()
+            res2 = fastpath.answer("create a portfolio website")
+            self.assertIn("Built site", res2)
+            self.assertTrue(len(built) >= 1)
+            self.assertEqual(built[0][0], "portfolio")
+
+    def test_fastpath_compound_open(self):
+        opened_apps = []
+        opened_sites = []
+        with mock.patch("reo.apps.open_app", lambda a: opened_apps.append(a) or f"Opened {a}"), \
+             mock.patch("reo.tools.open_website", lambda s: opened_sites.append(s) or f"Opened https://{s}"):
+            res1 = fastpath.answer("open brave and open youtube")
+            self.assertIn("brave", opened_apps)
+            self.assertIn("youtube.com", opened_sites)
+            self.assertEqual(res1, "Opened brave and youtube.")
+
+            opened_apps.clear()
+            opened_sites.clear()
+            res2 = fastpath.answer("open brave browser and open youtube in it")
+            self.assertIn("brave", opened_apps)
+            self.assertIn("youtube.com", opened_sites)
+            self.assertEqual(res2, "Opened brave and youtube.")
+
+            opened_apps.clear()
+            opened_sites.clear()
+            res3 = fastpath.answer("open brave browser and open youtube in it open brave browser")
+            self.assertIn("brave", opened_apps)
+            self.assertIn("youtube.com", opened_sites)
+            self.assertEqual(res3, "Opened brave and youtube.")
+
+    def test_fastpath_google_search(self):
+        opened_sites = []
+        with mock.patch("reo.tools.open_website", lambda s: opened_sites.append(s) or f"Opened https://{s}"):
+            res = fastpath.answer("search quantum computing on google")
+            self.assertEqual(opened_sites, ["google.com/search?q=quantum+computing"])
+            self.assertEqual(res, "Opened https://google.com/search?q=quantum+computing")
+
+            opened_sites.clear()
+            res2 = fastpath.answer("google artificial intelligence")
+            self.assertEqual(opened_sites, ["google.com/search?q=artificial+intelligence"])
+            self.assertEqual(res2, "Opened https://google.com/search?q=artificial+intelligence")
+
+    def test_fastpath_screenshot(self):
+        with mock.patch("subprocess.run") as sub:
+            res = fastpath.answer("take a screenshot")
+            self.assertIn("Saved screenshot", res)
+            self.assertTrue(sub.called)
+
+    def test_fastpath_youtube_in_search_bar(self):
+        with mock.patch.object(tools, "play_youtube",
+                               lambda q, position=1: f"Playing pos={position} for {q}"):
+            res = fastpath.answer("search MBD in the YouTube search bar")
+            self.assertEqual(res, "Playing pos=1 for mbd")
+
+    def test_fastpath_clipboard_read_and_write(self):
+        with mock.patch("tkinter.Tk") as mock_tk:
+            instance = mock_tk.return_value
+            instance.clipboard_get.return_value = "hello from clipboard"
+            res_read = fastpath.answer("what is on my clipboard")
+            self.assertEqual(res_read, "On your clipboard: hello from clipboard")
+
+            res_copy = fastpath.answer("copy reo is ready to clipboard")
+            self.assertEqual(res_copy, "Copied to clipboard: reo is ready")
+            instance.clipboard_clear.assert_called()
+            instance.clipboard_append.assert_called_with("reo is ready")
+
+
+class MicDeviceSelection(unittest.TestCase):
+    def test_pick_input_device_by_index(self):
+        from reo import listen
+        fake_devs = [
+            {"name": "Speakers", "max_input_channels": 0, "hostapi": 0},
+            {"name": "Realtek Mic", "max_input_channels": 2, "hostapi": 0},
+            {"name": "OnePlus Nord Buds 3", "max_input_channels": 2, "hostapi": 2},
+        ]
+        with mock.patch("reo.listen.sd.query_devices", return_value=fake_devs):
+            self.assertEqual(listen.pick_input_device(preference=2), 2)
+            self.assertEqual(listen.pick_input_device(preference="2"), 2)
+
+    def test_pick_input_device_by_name_and_hostapi_priority(self):
+        from reo import listen
+        fake_devs = [
+            {"name": "Realtek Mic", "max_input_channels": 2, "hostapi": 0},
+            {"name": "OnePlus Nord Buds 3 (WDM-KS)", "max_input_channels": 2, "hostapi": 3},
+            {"name": "Headset (OnePlus Nord Buds 3 Hands-Free)", "max_input_channels": 2, "hostapi": 2},
+        ]
+        with mock.patch("reo.listen.sd.query_devices", return_value=fake_devs):
+            # Should prefer WASAPI (hostapi 2) over WDM-KS (hostapi 3)
+            self.assertEqual(listen.pick_input_device(preference="OnePlus"), 2)
+
+    def test_pick_input_device_auto_bluetooth(self):
+        from reo import listen
+        fake_devs = [
+            {"name": "Microphone Array (Realtek)", "max_input_channels": 2, "hostapi": 0},
+            {"name": "AirPods Pro", "max_input_channels": 2, "hostapi": 0},
+        ]
+        with mock.patch("reo.listen.sd.query_devices", return_value=fake_devs):
+            self.assertEqual(listen.pick_input_device(preference=None), 1)
+
+    def test_open_input_stream_fallback(self):
+        import sounddevice as sd
+        from reo import listen
+
+        opened_devices = []
+
+        def fake_input_stream(device=None, **kwargs):
+            opened_devices.append(device)
+            if device == 99:
+                raise sd.PortAudioError("Blocking API not supported yet", -9999)
+            return mock.MagicMock(device=device)
+
+        with mock.patch("reo.listen.sd.InputStream", side_effect=fake_input_stream):
+            stream = listen.open_input_stream(device=99)
+            self.assertIsNotNone(stream)
+            self.assertEqual(opened_devices, [99, None])
 
 
 if __name__ == "__main__":

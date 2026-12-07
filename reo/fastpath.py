@@ -262,6 +262,42 @@ def _known_site(match):
     return open_website(where)
 
 
+def _open_any(target: str) -> str | None:
+    target = (target or "").strip()
+    target = AN_ARTICLE.sub("", target)
+    for _ in range(2):
+        target = A_KIND_OF_THING.sub("", target).strip()
+    if not target or target.split()[0] in NOT_AN_APP:
+        return None
+    if target in A_SITE_HE_MEANS:
+        from .tools import open_website
+        return open_website(A_SITE_HE_MEANS[target])
+    if any(target.endswith("." + tld) for tld in TLD.split("|")):
+        from .tools import open_website
+        return open_website(target)
+    from .apps import open_app
+    said = open_app(target)
+    if said.startswith("Opened ") or " was already open" in said:
+        return said
+    from .tools import open_website
+    return open_website(f"{target.replace(' ', '')}.com")
+
+
+def _open_compound(match):
+    found = match.groupdict()
+    first = (found.get("first") or "").strip()
+    second = (found.get("second") or "").strip()
+    if not first or not second:
+        return None
+    r1 = _open_any(first)
+    r2 = _open_any(second)
+    if r1 and r2:
+        return f"Opened {first} and {second}."
+    if r1 or r2:
+        return r1 or r2
+    return None
+
+
 def _talked_about(match):
     """"What did we talk about yesterday", when nothing was said yesterday.
 
@@ -317,13 +353,183 @@ def _youtube(match):
     what = (found.get("what") or found.get("what2") or "").strip()
     if not what or what in NOT_AN_APP:
         return None
+    browser = (found.get("browser") or "").strip().lower()
+    if browser:
+        from .apps import open_app
+        open_app(browser)
+    pos_str = (found.get("pos") or "1").strip().lower()
+    pos_map = {
+        "first": 1, "1st": 1, "one": 1,
+        "second": 2, "2nd": 2, "two": 2,
+        "third": 3, "3rd": 3, "three": 3,
+        "fourth": 4, "4th": 4, "four": 4,
+        "fifth": 5, "5th": 5, "five": 5,
+    }
+    pos = pos_map.get(pos_str, 1)
+    if pos_str.isdigit():
+        pos = int(pos_str)
     from .tools import play_youtube
-    said = play_youtube(what)
-    return said if said.startswith(("Playing", "Opened")) else None
+    said = play_youtube(what, position=pos)
+    if said.startswith(("Playing", "Opened")):
+        try:
+            from .pointer import screen, show_indicator
+            w, h = screen()
+            if w and h:
+                show_indicator(w // 2, h // 2)
+        except Exception:
+            pass
+        return said
+    return None
+
+
+def _paper(match):
+    topic = (match.groupdict().get("topic") or "").strip()
+    if not topic:
+        return None
+    from .tools import fetch_research_paper
+    return fetch_research_paper(topic)
+
+
+def _prompt_ag(match):
+    prompt = (match.groupdict().get("prompt") or "").strip()
+    from .tools import prompt_antigravity
+    return prompt_antigravity(prompt)
+
+
+def _google(match):
+    query = (match.groupdict().get("query") or "").strip()
+    if not query:
+        return None
+    import urllib.parse
+    from .tools import open_website
+    encoded = urllib.parse.quote_plus(query)
+    return open_website(f"google.com/search?q={encoded}")
+
+
+def _screenshot(match):
+    try:
+        import datetime
+        import os
+        import subprocess
+        dir_path = os.path.join(os.path.expanduser("~"), "Pictures", "Screenshots")
+        os.makedirs(dir_path, exist_ok=True)
+        filename = f"Screenshot_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+        filepath = os.path.join(dir_path, filename).replace("\\", "/")
+        ps = (f"Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+              f"$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "
+              f"$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height; "
+              f"$g = [System.Drawing.Graphics]::FromImage($bmp); "
+              f"$g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); "
+              f"$bmp.Save('{filepath}', [System.Drawing.Imaging.ImageFormat]::Png); "
+              f"$g.Dispose(); $bmp.Dispose();")
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                       capture_output=True, timeout=5)
+        return f"Saved screenshot to {filename}."
+    except Exception as e:
+        return f"Could not take screenshot: {e}"
+
+
+def _read_clipboard(_):
+    try:
+        import tkinter as tk
+        r = tk.Tk()
+        r.withdraw()
+        text = r.clipboard_get()
+        r.destroy()
+        if not text:
+            return "Your clipboard is empty."
+        preview = text.strip()
+        if len(preview) > 120:
+            preview = preview[:117] + "..."
+        return f"On your clipboard: {preview}"
+    except Exception:
+        return "Your clipboard is empty."
+
+
+def _copy_clipboard(match):
+    try:
+        text = (match.groupdict().get("text") or "").strip()
+        if not text:
+            return None
+        import tkinter as tk
+        r = tk.Tk()
+        r.withdraw()
+        r.clipboard_clear()
+        r.clipboard_append(text)
+        r.update()
+        r.destroy()
+        return f"Copied to clipboard: {text}"
+    except Exception as e:
+        return f"Could not copy to clipboard: {e}"
+
+
+def _build_site_fastpath(match):
+    found = match.groupdict()
+    what = (found.get("what") or "").strip()
+    lower_what = what.lower()
+
+    # Guard against multi-clause, descriptive, or complex prompts:
+    # If the user specified conditions, clauses, or detailed requirements,
+    # fastpath must yield (return None) so the full LLM brain handles the custom site.
+    complex_triggers = [
+        " which ", " that ", " with ", " containing ", " features ",
+        " featuring ", " some kind ", " and ",
+        " react ", " nextjs ", " next ", " vite ", " fastapi ", " flask ",
+    ]
+    if any(k in f" {lower_what} " for k in complex_triggers) or len(what.split()) > 5:
+        return None
+
+    # Strip conversational prefixes if present (e.g., "for me named", "me named", "called")
+    clean_target = re.sub(
+        r"^(?:for\s+me\s+named\s+|me\s+named\s+|named\s+|called\s+|for\s+me\s+|about\s+|a\s+|an\s+|the\s+)",
+        "", lower_what
+    ).strip()
+    clean_target = re.sub(r"^(?:a\s+|an\s+|the\s+)", "", clean_target).strip()
+    if not clean_target:
+        clean_target = lower_what or "website"
+
+    clean_name = re.sub(r"[^\w\-]", "_", clean_target).strip("_") or "my_site"
+    from .tools import build_site
+    title = clean_target.replace("_", " ").title()
+    html = f"<h1>{title}</h1><p>Welcome to {title}. Built autonomously by Reo.</p>"
+    result = build_site(clean_name, html=html, css="", js="")
+    if "Built website" in result:
+        lower = clean_target.lower()
+        if any(k in lower for k in ("car", "supercar", "hypercar", "auto", "vehicle")):
+            follow_up = "Would you like me to tweak the acceleration specs, horsepower, or add a custom vehicle configurator?"
+        elif any(k in lower for k in ("drink", "beverage", "energy", "can", "soda")):
+            follow_up = "Would you like me to adjust the flavor lineup, switch the neon accent colors, or add custom pack sizes?"
+        elif any(k in lower for k in ("coffee", "cafe", "roaster", "bakery", "restaurant", "food", "dining")):
+            follow_up = "Would you like me to adjust the bean origin menu, customize the warm amber palette, or add a table reservation flow?"
+        elif any(k in lower for k in ("clothes", "clothing", "jean", "fashion", "apparel", "wear", "store", "shop")):
+            follow_up = "Would you like me to update the catalog collection, change the pricing tiers, or adjust the storefront styling?"
+        elif any(k in lower for k in ("fitness", "gym", "workout", "training", "crossfit")):
+            follow_up = "Would you like me to customize the membership tiers, add trainer bios, or schedule a free trial pass flow?"
+        elif any(k in lower for k in ("health", "clinic", "medical", "doctor", "dentist", "dental", "care")):
+            follow_up = "Would you like me to tailor the clinical departments, add staff credentials, or set up patient consultation booking?"
+        elif any(k in lower for k in ("game", "gaming", "esport", "cyber", "clan")):
+            follow_up = "Would you like me to tweak the neon cyber palette, add tournament leaderboards, or customize team rosters?"
+        elif any(k in lower for k in ("crypto", "finance", "bank", "wealth", "trading", "fintech")):
+            follow_up = "Would you like me to customize the token metrics, adjust the trading pairs, or connect simulated wallet analytics?"
+        elif any(k in lower for k in ("portfolio", "resume", "cv", "personal", "bio")):
+            follow_up = "Would you like me to highlight specific projects, adjust your technical skill badges, or customize the contact form?"
+        else:
+            follow_up = "Would you like me to tailor the color palette, adjust the typography, or add specific interactive sections?"
+
+        return f"[happy] I've built your {clean_target} website with interactive showcases and opened it live. {follow_up}"
+    return result
 
 
 # Ordered, and every one matches the whole utterance or not at all.
 DOES = [
+    (r"^(?:build|create|make)(?: me)?(?: a)? (?P<what>[a-z0-9 -]+?) (?:site|website|webpage|page|app|web app)(?: for me)?$", _build_site_fastpath),
+    (r"^(?:build|create|make)(?: me)?(?: a)? (?:site|website|webpage|page|app|web app)(?: for| about| named| called)?(?:\s+(?P<what>[a-z0-9 -]+))?$", _build_site_fastpath),
+    (r"(?:find|search|get|bring|look up|fetch)(?: me)?(?: a)?(?: academic| scientific)? research papers?(?: on| about)? (?P<topic>.+)", _paper),
+    (r"(?:continue (?:my |the )?prompting(?: in antigravity)?|continue (?:my |the )?prompt(?: in antigravity)?|"
+     r"prompt antigravity|send to antigravity|tell antigravity)"
+     r"(?: to| with|:)?(?:\s+(?P<prompt>.+))?", _prompt_ag),
+    (r"(?:whats|what is|read)(?: on)?(?: my)? clipboard", _read_clipboard),
+    (r"copy (?P<text>.+?) to(?: my)? clipboard", _copy_clipboard),
     # the laptop's own controls
     (r"(turn|put|make) (it|this|that|the volume|the sound) (?P<way>up|down)"
      r"( a bit| a little| slightly)?( by (?P<by>\d+)( notches| steps| percent)?)?",
@@ -354,6 +560,34 @@ DOES = [
      r"|(can you |please )?(undo|reverse) (that|it|the last (thing|one))"
      r"|put (that|it) back|take (that|it) back|reverse that",
      lambda m: undoing.undo()),
+    # youtube search and play, with browser prefix, search keywords, and click ordinals
+    # e.g. "open brave and open youtube and search mbg and click on the first video"
+    (r"(?:open (?:the )?(?P<browser>[a-z0-9 -]+?)(?: browser| app)? and )?"
+     r"(?:open |go to )?youtube (?:and )?"
+     r"(?:search|look up|find)(?: for)? (?P<what>.+?)"
+     r"(?: and (?:click|play)(?: on)?(?: the)? (?P<pos>first|1st|second|2nd|third|3rd|\d+)?(?: video| one)?)?",
+     _youtube),
+    (r"(?:open (?:the )?(?P<browser>[a-z0-9 -]+?)(?: browser| app)? and )?"
+     r"(?:search|look up|find|play|put on)(?: for)? (?P<what>.+?) (?:on|in|in the) youtube(?: search bar)?"
+     r"(?: and (?:click|play)(?: on)?(?: the)? (?P<pos>first|1st|second|2nd|third|3rd|\d+)?(?: video| one)?)?",
+     _youtube),
+    (r"(?:open (?:the )?(?P<browser>[a-z0-9 -]+?)(?: browser| app)? and )?"
+     r"(?:play|put on) (?P<what>.+?) on youtube",
+     _youtube),
+    (r"(?:search|look up|find) youtube for (?P<what>.+?)"
+     r"(?: and (?:click|play)(?: on)?(?: the)? (?P<pos>first|1st|second|2nd|third|3rd|\d+)?(?: video| one)?)?",
+     _youtube),
+    (r"(?:take|capture|grab)(?: me)?(?: a)? (?:screenshot|screen capture|screen)", _screenshot),
+    (r"(?:search|look up|find)(?: for)? (?P<query>.+?) (?:on|in) google", _google),
+    (r"google (?P<query>[a-z0-9 -]+)", _google),
+    (r"search google for (?P<query>.+)", _google),
+    # Compound opening of multiple apps/sites
+    # e.g. "open brave browser and open youtube in it open brave browser"
+    # or "open brave and open youtube in it"
+    (r"(?:open|launch|start|bring up) (?P<first>[a-z0-9 -]+?)(?: browser| app)? and (?:open|go to|visit|launch|bring up) (?P<second>[a-z0-9 -]+?)(?: in it)?(?:\s+(?:open|launch|start|bring up)\s+.*)?",
+     _open_compound),
+    (r"(?:open|launch|start|bring up) (?P<first>[a-z0-9 -]+?)(?: browser| app)? and (?P<second>[a-z0-9 -]+?)(?: in it)?(?:\s+(?:open|launch|start|bring up)\s+.*)?",
+     _open_compound),
     # opening things
     (r"(open|go to|visit|bring up) (?P<site>[a-z0-9][a-z0-9 -]*) (?P<tld>" + TLD + r")",
      _open_site),
@@ -367,9 +601,6 @@ DOES = [
      r"(?P<ago>\d+) days ago"
      r"|what (was|did we) (said|say|talk about) (?P<when2>yesterday|today)",
      _talked_about),
-    (r"(play|put on) (?P<what>.+) on youtube"
-     r"|(search|look up|find) (?P<what2>.+) on youtube and play"
-     r"( the (first|1st)( video| one)?)?", _youtube),
 ]
 
 

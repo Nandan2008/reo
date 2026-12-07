@@ -2,197 +2,1242 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>REO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REO - Futuristic AI HUD (Stitch Tactical Sci-Fi & Golden Core)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #02060a;
-    --accent: #4fd4ff;
-    --text: #bfe4f4;
-    --muted: #4a6578;
-    --edge: #112632;
+    /* Dynamic Tactical System Accent (Default: Neon Amethyst Violet) */
+    --sys-r: 168;
+    --sys-g: 85;
+    --sys-b: 247;
+    
+    --sys-primary: rgb(var(--sys-r), var(--sys-g), var(--sys-b));
+    --sys-secondary: #c084fc;
+    --sys-glow: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.45);
+    --sys-dim: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.12);
+    --sys-border: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.22);
+    --sys-border-focus: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.65);
+
+    /* System Backgrounds - Deep Obsidian Violet Glass */
+    --bg-base: #06030b;
+    --bg-surface: #0c0816;
+    --bg-surface-elevated: #140d24;
+    --bg-glass: rgba(12, 8, 22, 0.82);
+    --bg-glass-elevated: rgba(20, 13, 36, 0.88);
+    
+    /* Semantic aliases */
+    --cyan-primary: var(--sys-primary);
+    --cyan-glow: var(--sys-glow);
+    --cyan-dim: var(--sys-dim);
+    --cyan-border: var(--sys-border);
+    --cyan-border-focus: var(--sys-border-focus);
+    
+    --sky-secondary: var(--sys-secondary);
+    --violet-ai: #a855f7;
+    --emerald-ok: #10b981;
+    --coral-alert: #f43f5e;
+    
+    --text-white: #f8fafc;
+    --text-body: #cbd5e1;
+    --text-muted: #64748b;
+    --text-dim: #334155;
+
+    /* Exact Incandescent Golden Amber Holographic Core Palette (100% UNTOUCHED) */
+    --holo-gold-core: #ffeb99;
+    --holo-gold-bright: #ffc77a;
+    --holo-gold-accent: #ffa726;
+    --holo-gold-deep: #d97706;
+    --holo-gold-glow: rgba(255, 167, 38, 0.55);
+
+    --accent: var(--sys-primary);
+    --accent-glow: var(--sys-glow);
+    --accent-dim: var(--sys-dim);
+    --edge: var(--sys-border);
+
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
-    background: var(--bg);
-    color: var(--text);
-    font: 13px/1.5 Consolas, "Cascadia Mono", monospace;
+    background: var(--bg-base);
+    background-image: 
+      radial-gradient(circle at 50% 50%, rgba(255, 167, 38, 0.05) 0%, transparent 60%),
+      radial-gradient(rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.06) 1px, transparent 1px);
+    background-size: 100% 100%, 28px 28px;
+    color: var(--text-body);
+    font: 13px/1.5 var(--font-body);
     height: 100vh;
     overflow: hidden;
-    /* Two pools of light rather than one flat wash: it gives the screen a
-       direction, so the reactor sits in a room instead of on a sheet. */
-    background-image:
-      radial-gradient(ellipse 70% 55% at 50% 48%, #071a26 0%, transparent 70%),
-      radial-gradient(ellipse 90% 70% at 50% 120%, #04101a 0%, transparent 60%);
+    user-select: none;
+    letter-spacing: -0.01em;
   }
 
-  /* ---- chrome ---- */
-  .frame { position: fixed; inset: 20px; pointer-events: none; }
-  .frame span { position: absolute; width: 58px; height: 58px; border: 1px solid var(--edge); }
+  /* ---- Tactical Aerospace Outer Frame Ticks ---- */
+  .frame { position: fixed; inset: 12px; pointer-events: none; z-index: 10; }
+  .frame span {
+    position: absolute; width: 36px; height: 36px;
+    border: 1.5px solid var(--cyan-border);
+    opacity: 0.65;
+    transition: all 0.4s;
+  }
   .frame span:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
   .frame span:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
   .frame span:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
   .frame span:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+  
+  .frame::before, .frame::after {
+    content: "+";
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--cyan-primary);
+    opacity: 0.7;
+  }
+  .frame::before { top: 38px; left: 38px; }
+  .frame::after { bottom: 38px; right: 38px; }
 
+  /* ---- Header Rail ---- */
   header {
-    position: fixed; top: 38px; left: 50px; right: 50px;
-    display: flex; justify-content: space-between; align-items: flex-start;
-    border-bottom: 1px solid var(--edge); padding-bottom: 15px;
+    position: fixed; top: 18px; left: 32px; right: 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--cyan-border);
+    padding-bottom: 12px;
+    z-index: 20;
+    backdrop-filter: blur(20px);
   }
-  h1 { font-size: 23px; letter-spacing: .44em; font-weight: 700; }
-  h1 em { color: var(--accent); font-style: normal; }
-  .sub { color: var(--muted); font-size: 10px; letter-spacing: .22em; margin-top: 6px; }
-  .clock { font-size: 19px; text-align: right; font-variant-numeric: tabular-nums; }
-  .date { color: var(--muted); font-size: 10px; letter-spacing: .18em; text-align: right; }
-
-  /* ---- the reactor ----------------------------------------------------
-     Dead centre of the screen, with the panels as rails down either side.
-     The old layout put it in the left third of a three column grid, which
-     made the thing the whole window is for look like one pane of three.
-
-     It is a canvas because the shape is layered: rings tilted in three
-     dimensions, a graduated scale, segmented arcs, the coils, the core, and
-     light falling into it. CSS can do any one of those; it cannot do them
-     all turning at different rates without a dozen animated blurs, and an
-     animated blur is re-rasterised every single frame.
-
-     What keeps it cheap: no shadowBlur anywhere, additive compositing for
-     the glow, a capped pixel ratio, a 30fps ceiling, the haze behind it
-     painted once in CSS rather than redrawn, and the loop stopping dead
-     when the window is hidden. */
-  .reactor {
-    position: fixed; left: 50%; top: 50%;
-    width: min(66vh, 52vw); height: min(66vh, 52vw);
-    transform: translate(-50%, -52%);
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  h1 {
+    font-family: var(--font-display);
+    font-size: 20px; letter-spacing: 0.35em; font-weight: 700;
+    color: var(--text-white);
+    display: flex; align-items: center; gap: 8px;
+  }
+  h1 span.logo-dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--holo-gold-accent);
+    box-shadow: 0 0 10px var(--holo-gold-accent);
+  }
+  .sub {
+    color: var(--text-muted); font-size: 10px; letter-spacing: 0.15em;
+    font-family: var(--font-mono); font-weight: 500;
   }
 
-  /* Painted once and never animated. */
-  .reactor::before {
-    content: ""; position: absolute; inset: -22%;
-    background: radial-gradient(circle at 50% 50%,
-      color-mix(in srgb, var(--accent) 17%, transparent) 0%,
-      color-mix(in srgb, var(--accent) 6%, transparent) 34%,
-      transparent 66%);
+  .header-center {
+    display: flex; align-items: center; gap: 16px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-glass-elevated);
+    border: 1px solid var(--cyan-border);
+    padding: 5px 14px; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em;
+    font-weight: 700; color: var(--cyan-primary);
+    box-shadow: inset 0 0 12px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.08), 0 0 16px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.15);
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--emerald-ok);
+    box-shadow: 0 0 8px var(--emerald-ok);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.3); opacity: 0.4; }
+  }
+
+  .audio-badge {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-glass);
+    border: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.15);
+    padding: 4px 10px; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+    transition: border-color 0.3s;
+  }
+  .audio-badge:hover { border-color: var(--cyan-primary); color: var(--text-white); }
+  .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .eq-bars i {
+    width: 2px; background: var(--cyan-primary); border-radius: 1px;
+    animation: eq-anim 0.8s ease-in-out infinite alternate;
+  }
+  .eq-bars i:nth-child(1) { height: 4px; animation-delay: 0.1s; }
+  .eq-bars i:nth-child(2) { height: 9px; animation-delay: 0.3s; }
+  .eq-bars i:nth-child(3) { height: 6px; animation-delay: 0.2s; }
+  @keyframes eq-anim {
+    from { height: 3px; opacity: 0.5; }
+    to { height: 11px; opacity: 1; }
+  }
+
+  .clock-box {
+    display: flex; flex-direction: column; align-items: flex-end;
+    font-family: var(--font-mono);
+  }
+  .clock {
+    color: var(--text-white); font-size: 13px; font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .date-str {
+    color: var(--text-muted); font-size: 9px; letter-spacing: 0.14em;
+    font-weight: 500; text-transform: uppercase;
+  }
+
+  /* ---- Central 3D Reactor Core Stage ---- */
+  #reactor {
+    position: absolute; inset: 0;
+    display: flex; justify-content: center; align-items: center;
+    z-index: 1; pointer-events: none;
+    overflow: hidden;
+  }
+  .core-stage {
+    position: relative;
+    width: 960px; height: 960px;
+    max-width: 95vh; max-height: 95vh;
+    display: flex; justify-content: center; align-items: center;
     pointer-events: none;
   }
-  #reactor { position: relative; display: block; width: 100%; height: 100%; }
-
-  .state {
-    position: fixed; left: 50%; top: calc(50% + min(34vh, 27vw));
-    transform: translateX(-50%);
-    letter-spacing: .42em; font-weight: 700; font-size: 13px;
-    color: var(--accent); text-indent: .42em;
+  #core-img {
+    position: absolute;
+    width: 100%; height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    transform-origin: center center;
+    will-change: transform;
+    filter: drop-shadow(0 0 32px rgba(255, 175, 45, 0.45));
+  }
+  #canvas {
+    position: absolute;
+    inset: -30px;
+    width: calc(100% + 60px);
+    height: calc(100% + 60px);
+    display: block;
+    pointer-events: none;
   }
 
-  /* ---- the rails ---- */
-  .rail { position: fixed; top: 16vh; bottom: 12vh; display: flex; flex-direction: column; }
-  .rail.left { left: 50px; width: min(26vw, 430px); }
-  .rail.right { right: 50px; width: min(17vw, 250px); text-align: right; }
+  /* ---- Tactical HUD Panels (Frosted Obsidian Glass) ---- */
+  .panel {
+    position: fixed;
+    background: var(--bg-glass);
+    border: 1px solid var(--cyan-border);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: inset 0 0 16px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.06), 0 8px 32px rgba(0, 0, 0, 0.6);
+    z-index: 15;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  
+  /* Chamfered Top Corner Architecture */
+  .panel-left {
+    left: 32px; top: 76px; bottom: 36px; width: 360px;
+    border-radius: 4px;
+  }
+  .panel-right {
+    right: 32px; top: 76px; bottom: 36px; width: 290px;
+    border-radius: 4px;
+  }
 
-  .label { color: var(--muted); font-size: 10px; letter-spacing: .24em; }
-  .panel-head { border-bottom: 1px solid var(--edge); padding-bottom: 8px; margin-bottom: 15px; }
-  #log { overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
-  .line { display: grid; grid-template-columns: 40px 1fr; gap: 8px; animation: rise .22s ease-out; }
-  .line .who { color: var(--muted); font-size: 10px; padding-top: 2px; }
-  .line.reo .what { color: var(--accent); }
-  .line.note .what { color: var(--muted); font-style: italic; }
-  @keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; } }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.12);
+    background: rgba(12, 21, 39, 0.5);
+  }
+  .panel-title {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--font-display); font-size: 12px; font-weight: 700;
+    letter-spacing: 0.12em; color: var(--text-white);
+    text-transform: uppercase;
+  }
+  .panel-title::before {
+    content: "■";
+    font-size: 8px;
+    color: var(--cyan-primary);
+  }
+  .panel-meta {
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em;
+    color: var(--sky-secondary); font-weight: 500;
+  }
+  .panel-head button.clear-btn {
+    background: transparent; border: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.2);
+    color: var(--text-muted); font-family: var(--font-mono);
+    font-size: 9px; padding: 2px 7px; border-radius: 2px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .panel-head button.clear-btn:hover {
+    border-color: var(--cyan-primary); color: var(--cyan-primary);
+    background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.1);
+  }
 
-  .stat { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; }
-  .stat b { color: var(--accent); font-weight: 600; }
-  .bar { height: 2px; background: #0e1f2a; margin: 3px 0 9px; }
-  .bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }
-  .group { margin-bottom: 22px; }
+  /* ---- Transmission Log (Conversational Feed) ---- */
+  #log {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+    scroll-behavior: smooth;
+  }
+  #log::-webkit-scrollbar { width: 3px; }
+  #log::-webkit-scrollbar-track { background: transparent; }
+  #log::-webkit-scrollbar-thumb { background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.2); border-radius: 2px; }
+  #log::-webkit-scrollbar-thumb:hover { background: var(--cyan-primary); }
 
+  .line {
+    display: flex; flex-direction: column; gap: 4px;
+    animation: lineFadeIn 0.25s ease-out;
+  }
+  @keyframes lineFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .line-meta {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .badge {
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.14em;
+    font-weight: 700; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 2px;
+  }
+  .msg-copy-btn {
+    background: none; border: none; cursor: pointer;
+    font-size: 11px; opacity: 0.4; transition: opacity 0.2s;
+    color: var(--text-muted);
+  }
+  .msg-copy-btn:hover { opacity: 1; color: var(--cyan-primary); }
+
+  .line.you .badge {
+    color: var(--sky-secondary); background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+  .line.you .bubble {
+    background: rgba(12, 21, 39, 0.65);
+    border-left: 2px solid var(--sky-secondary);
+    color: var(--text-white);
+  }
+
+  .line.reo .badge {
+    color: var(--holo-gold-accent); background: rgba(255, 167, 38, 0.14);
+    border: 1px solid rgba(255, 167, 38, 0.35);
+  }
+  .line.reo .bubble {
+    background: rgba(26, 20, 14, 0.65);
+    border-left: 2px solid var(--holo-gold-accent);
+    color: #fff6e5;
+  }
+
+  .line.note { opacity: 0.65; }
+  .line.note .bubble {
+    font-family: var(--font-mono); font-size: 11px; font-style: italic;
+    color: var(--text-muted); background: transparent; padding: 2px 4px;
+  }
+
+  .bubble {
+    padding: 8px 12px; border-radius: 0 4px 4px 4px;
+    font-size: 12.5px; line-height: 1.5; word-wrap: break-word;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  /* ---- Quick Action Chips ---- */
+  .chips-row {
+    display: flex; gap: 6px; padding: 10px 16px;
+    border-top: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.08);
+    background: rgba(7, 13, 24, 0.9);
+    overflow-x: auto;
+  }
+  .chips-row::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(12, 21, 39, 0.7);
+    border: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.2);
+    padding: 4px 9px; border-radius: 3px;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+    color: var(--sky-secondary); cursor: pointer;
+    transition: all 0.2s;
+  }
+  .chip:hover {
+    border-color: var(--cyan-primary); color: var(--text-white);
+    background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.12);
+    box-shadow: 0 0 10px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.2);
+  }
+
+  /* ---- Terminal Input Box (Stitch REO // >) ---- */
+  .cmd-bar {
+    padding: 10px 16px;
+    border-top: 1px solid var(--cyan-border);
+    background: rgba(7, 13, 24, 0.95);
+  }
+  .cmd-form {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(2, 6, 12, 0.85);
+    border: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.25);
+    border-radius: 4px; padding: 4px 8px;
+    transition: all 0.25s;
+  }
+  .cmd-form:focus-within {
+    border-color: var(--cyan-primary);
+    box-shadow: 0 0 14px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.25), inset 0 0 8px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.08);
+  }
+  .cmd-prefix {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    color: var(--cyan-primary); flex-shrink: 0;
+    letter-spacing: 0.08em;
+  }
+  .cmd-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text-white); font-family: var(--font-mono); font-size: 11.5px;
+  }
+  .cmd-input::placeholder { color: var(--text-dim); }
+  .cmd-kbd {
+    font-family: var(--font-mono); font-size: 9px; color: var(--text-dim);
+    background: rgba(255, 255, 255, 0.04); padding: 1px 4px; border-radius: 2px;
+  }
+  .cmd-btn {
+    background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.12);
+    border: 1px solid var(--cyan-primary);
+    color: var(--cyan-primary);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    padding: 4px 10px; border-radius: 3px; cursor: pointer;
+    transition: all 0.2s; letter-spacing: 0.06em;
+  }
+  .cmd-btn:hover {
+    background: var(--cyan-primary); color: #002022;
+    box-shadow: 0 0 12px var(--cyan-glow);
+  }
+
+  /* ---- System Telemetry Rails (Right Panel) ---- */
+  .telemetry-body {
+    flex: 1; overflow-y: auto; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .telemetry-body::-webkit-scrollbar { width: 3px; }
+  .telemetry-body::-webkit-scrollbar-thumb { background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.2); border-radius: 2px; }
+
+  .group {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .stat-card {
+    display: flex; flex-direction: column; gap: 3px;
+    background: rgba(12, 21, 39, 0.5);
+    border: 1px solid rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.08);
+    padding: 6px 10px; border-radius: 3px;
+  }
+  .stat {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--font-mono);
+  }
+  .stat span {
+    font-size: 10px; color: var(--text-muted); letter-spacing: 0.08em;
+  }
+  .stat b {
+    font-size: 11.5px; color: var(--sky-secondary); font-weight: 700;
+  }
+  .bar {
+    height: 3px; background: rgba(255, 255, 255, 0.06);
+    border-radius: 2px; overflow: hidden;
+  }
+  .bar i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, var(--sys-primary), var(--sys-secondary));
+    box-shadow: 0 0 6px var(--cyan-glow);
+    border-radius: 2px; transition: width 0.3s ease;
+  }
+
+  /* ---- Tactical Navigation Tabs ---- */
+  .hud-nav {
+    display: flex; align-items: center; gap: 4px;
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--cyan-border);
+    padding: 3px 6px; border-radius: 6px;
+  }
+  .nav-tab {
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 5px 12px; border-radius: 4px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .nav-tab:hover {
+    color: var(--text-white);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .nav-tab.active {
+    background: var(--cyan-dim);
+    color: var(--cyan-primary);
+    border-color: var(--cyan-border-focus);
+    box-shadow: inset 0 0 12px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.18);
+  }
+  .nav-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--holo-gold-accent); box-shadow: 0 0 6px var(--holo-gold-accent); }
+  .nav-count {
+    background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.22);
+    color: var(--cyan-primary); padding: 1px 6px; border-radius: 10px;
+    font-size: 9px;
+  }
+  .nav-icon { font-size: 10px; }
+
+  /* ---- Tactical Overlay Views (Glass Cockpit) ---- */
+  .overlay-view {
+    position: fixed; inset: 74px 32px 36px 32px;
+    background: var(--bg-glass-elevated);
+    border: 1px solid var(--cyan-border);
+    border-radius: 6px;
+    backdrop-filter: blur(28px) saturate(190%);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85), inset 0 0 24px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.08);
+    z-index: 25;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    animation: overlayFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .overlay-view.active { display: flex; }
+  @keyframes overlayFadeIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .view-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--cyan-border);
+    background: rgba(12, 21, 39, 0.6);
+  }
+  .view-title-group { display: flex; align-items: center; gap: 12px; }
+  .view-title {
+    font-family: var(--font-display); font-size: 14px; font-weight: 700;
+    color: var(--text-white); letter-spacing: 0.12em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .view-title::before { content: "◆"; color: var(--cyan-primary); font-size: 10px; }
+  .view-subtitle {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+    letter-spacing: 0.08em;
+  }
+  .view-close-btn {
+    background: transparent; border: 1px solid var(--cyan-border);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;
+    padding: 4px 10px; border-radius: 4px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .view-close-btn:hover {
+    color: var(--cyan-primary); border-color: var(--cyan-primary);
+    background: var(--cyan-dim);
+  }
+
+  .view-body { flex: 1; overflow: hidden; display: flex; }
+
+  /* Tools View */
+  .tools-catalog-pane {
+    flex: 3; display: flex; flex-direction: column;
+    border-right: 1px solid var(--cyan-border);
+    overflow: hidden;
+  }
+  .tools-filter-bar {
+    padding: 10px 16px; display: flex; gap: 10px; align-items: center;
+    border-bottom: 1px solid var(--cyan-border);
+    background: rgba(10, 16, 32, 0.4);
+  }
+  .tools-search {
+    flex: 1; background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--cyan-border);
+    border-radius: 4px; padding: 6px 12px;
+    color: var(--text-white); font-family: var(--font-mono); font-size: 11px;
+    outline: none;
+  }
+  .tools-search:focus { border-color: var(--cyan-primary); box-shadow: 0 0 10px var(--cyan-glow); }
+  .category-pills { display: flex; gap: 6px; overflow-x: auto; }
+  .category-pills::-webkit-scrollbar { height: 2px; }
+  .cat-pill {
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 9px;
+    padding: 3px 8px; border-radius: 12px; cursor: pointer; white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .cat-pill.active, .cat-pill:hover {
+    background: var(--cyan-dim); border-color: var(--cyan-primary);
+    color: var(--cyan-primary);
+  }
+  .tools-grid {
+    flex: 1; overflow-y: auto; padding: 14px 16px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px; align-content: start;
+  }
+  .tools-grid::-webkit-scrollbar { width: 4px; }
+  .tools-grid::-webkit-scrollbar-thumb { background: var(--cyan-border); border-radius: 2px; }
+
+  .tool-card {
+    background: rgba(12, 21, 39, 0.5); border: 1px solid var(--cyan-border);
+    border-radius: 4px; padding: 10px 12px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 6px;
+    transition: all 0.2s ease;
+  }
+  .tool-card:hover, .tool-card.selected {
+    border-color: var(--cyan-primary);
+    background: rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.1);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 0 12px rgba(var(--sys-r), var(--sys-g), var(--sys-b), 0.1);
+    transform: translateY(-1px);
+  }
+  .tool-card-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .tool-card-name {
+    font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+    color: var(--text-white);
+  }
+  .tool-card-badge {
+    font-family: var(--font-mono); font-size: 8.5px;
+    background: var(--cyan-dim); color: var(--cyan-primary);
+    padding: 1px 5px; border-radius: 3px; border: 1px solid var(--cyan-border);
+  }
+  .tool-card-desc {
+    font-size: 10.5px; color: var(--text-muted); line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Tool Runner Pane (Right) */
+  .tool-runner-pane {
+    flex: 2; display: flex; flex-direction: column;
+    padding: 16px 20px; overflow-y: auto; background: rgba(8, 12, 24, 0.6);
+  }
+  .tool-runner-title {
+    font-family: var(--font-display); font-size: 14px; font-weight: 700;
+    color: var(--text-white); margin-bottom: 4px;
+  }
+  .tool-runner-desc {
+    font-size: 11px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;
+  }
+  .params-container {
+    display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;
+  }
+  .param-group { display: flex; flex-direction: column; gap: 4px; }
+  .param-label {
+    font-family: var(--font-mono); font-size: 10px; color: var(--sky-secondary);
+    display: flex; justify-content: space-between;
+  }
+  .param-label span.req { color: var(--coral-alert); }
+  .param-input {
+    background: rgba(0, 0, 0, 0.45); border: 1px solid var(--cyan-border);
+    border-radius: 4px; padding: 6px 10px; color: var(--text-white);
+    font-family: var(--font-mono); font-size: 11px; outline: none;
+  }
+  .param-input:focus { border-color: var(--cyan-primary); box-shadow: 0 0 8px var(--cyan-glow); }
+  .run-tool-btn {
+    background: var(--cyan-primary); color: #002022;
+    border: none; border-radius: 4px; padding: 8px 16px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.08em; cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 0 14px var(--cyan-glow);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .run-tool-btn:hover {
+    filter: brightness(1.2); box-shadow: 0 0 20px var(--cyan-glow);
+  }
+  .tool-output-box {
+    margin-top: 16px; flex: 1; display: flex; flex-direction: column;
+    background: rgba(0, 0, 0, 0.55); border: 1px solid var(--cyan-border);
+    border-radius: 4px; overflow: hidden; min-height: 180px;
+  }
+  .tool-output-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 10px; background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-family: var(--font-mono); font-size: 9px; color: var(--text-muted);
+  }
+  .tool-output-pre {
+    flex: 1; padding: 10px; overflow: auto;
+    font-family: var(--font-mono); font-size: 10.5px; color: var(--text-body);
+    white-space: pre-wrap; word-break: break-all;
+  }
+
+  /* Web Studio View */
+  .studio-sidebar {
+    width: 280px; border-right: 1px solid var(--cyan-border);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: rgba(10, 16, 32, 0.4);
+  }
+  .studio-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .site-card {
+    background: rgba(12, 21, 39, 0.5); border: 1px solid var(--cyan-border);
+    border-radius: 4px; padding: 8px 12px; cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .site-card:hover, .site-card.selected {
+    border-color: var(--cyan-primary);
+    background: var(--cyan-dim);
+  }
+  .site-name { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-white); }
+  .site-meta { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); margin-top: 2px; }
+
+  .studio-main { flex: 1; display: flex; flex-direction: column; background: #000; overflow: hidden; }
+  .studio-toolbar {
+    padding: 8px 16px; border-bottom: 1px solid var(--cyan-border);
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(12, 21, 39, 0.7);
+  }
+  .viewport-btns { display: flex; gap: 6px; }
+  .vp-btn {
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--cyan-border);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 10px;
+    padding: 4px 10px; border-radius: 3px; cursor: pointer; transition: all 0.2s;
+  }
+  .vp-btn.active, .vp-btn:hover {
+    background: var(--cyan-dim); border-color: var(--cyan-primary);
+    color: var(--cyan-primary);
+  }
+  .studio-iframe-wrap {
+    flex: 1; display: flex; justify-content: center; align-items: center;
+    background: #050508; overflow: hidden; position: relative;
+  }
+  .studio-iframe {
+    width: 100%; height: 100%; border: none; background: #fff;
+    transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Audit Log View */
+  .audit-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 14px 20px; gap: 12px; }
+  .audit-metrics-row { display: flex; gap: 12px; }
+  .audit-metric-card {
+    flex: 1; background: rgba(12, 21, 39, 0.5); border: 1px solid var(--cyan-border);
+    border-radius: 4px; padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .audit-metric-label { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); letter-spacing: 0.1em; }
+  .audit-metric-val { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--sky-secondary); }
+  .audit-table-wrap {
+    flex: 1; overflow-y: auto; border: 1px solid var(--cyan-border);
+    border-radius: 4px; background: rgba(8, 12, 24, 0.5);
+  }
+  .audit-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+  .audit-table th {
+    position: sticky; top: 0; background: rgba(12, 21, 39, 0.95);
+    padding: 8px 12px; text-align: left; font-size: 9.5px;
+    letter-spacing: 0.1em; color: var(--text-muted); border-bottom: 1px solid var(--cyan-border);
+  }
+  .audit-table td { padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); color: var(--text-body); }
+  .audit-status-badge { padding: 2px 6px; border-radius: 3px; font-size: 8.5px; font-weight: 700; }
+  .audit-status-badge.ok { background: rgba(16, 185, 129, 0.15); color: var(--emerald-ok); border: 1px solid rgba(16, 185, 129, 0.3); }
+  .audit-status-badge.err { background: rgba(244, 63, 94, 0.15); color: var(--coral-alert); border: 1px solid rgba(244, 63, 94, 0.3); }
+
+  /* Settings View */
+  .settings-body {
+    flex: 1; overflow-y: auto; padding: 20px 24px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px; align-content: start;
+  }
+  .settings-card {
+    background: rgba(12, 21, 39, 0.5); border: 1px solid var(--cyan-border);
+    border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .settings-card-title {
+    font-family: var(--font-display); font-size: 13px; font-weight: 700;
+    color: var(--text-white); letter-spacing: 0.1em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .settings-card-title::before { content: "▪"; color: var(--cyan-primary); }
+
+  /* ---- Footer Status Strip ---- */
   footer {
-    position: fixed; left: 50px; bottom: 28px;
-    color: var(--muted); font-size: 9px; letter-spacing: .2em;
+    position: fixed; bottom: 12px; left: 32px; right: 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.14em;
+    color: var(--text-dim); z-index: 20;
+    pointer-events: none;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .line { animation: none; }
+  footer kbd {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-muted); padding: 1px 4px; border-radius: 2px;
   }
 </style>
 </head>
 <body>
-  <div class="frame"><span></span><span></span><span></span><span></span></div>
 
+  <!-- Tactical Viewport Frame -->
+  <div class="frame">
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <!-- Header Status Bar -->
   <header>
-    <div>
-      <h1>R E <em>O</em></h1>
-      <div class="sub" id="subtitle"></div>
+    <div class="brand">
+      <h1>R E O <span class="logo-dot"></span></h1>
+      <span class="sub" id="subtitle">CTRL+ALT+R TO LISTEN</span>
     </div>
-    <div>
-      <div class="clock" id="clock">--:--:--</div>
-      <div class="date" id="date"></div>
+
+    <nav class="hud-nav" id="hud-nav">
+      <button class="nav-tab active" data-view="core" onclick="switchView('core')">
+        <span class="nav-dot"></span>CORE
+      </button>
+      <button class="nav-tab" data-view="tools" onclick="switchView('tools')">
+        <span class="nav-count" id="nav-tools-count">231</span>TOOLS
+      </button>
+      <button class="nav-tab" data-view="studio" onclick="switchView('studio')">
+        <span class="nav-icon">✦</span>STUDIO
+      </button>
+      <button class="nav-tab" data-view="audit" onclick="switchView('audit')">
+        <span class="nav-icon">≡</span>AUDIT
+      </button>
+      <button class="nav-tab" data-view="settings" onclick="switchView('settings')">
+        <span class="nav-icon">⚙</span>CONFIG
+      </button>
+    </nav>
+
+    <div class="header-center">
+      <div class="status-pill" id="status-pill">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="state">IDLE</span>
+      </div>
+
+      <div class="audio-badge" title="Active Audio Input Stream">
+        <div class="eq-bars"><i></i><i></i><i></i></div>
+        <span id="audio-tag">Microphone Array</span>
+      </div>
+
+      <div class="theme-picker" title="System Color Spectrum">
+        <span class="theme-label">THEME</span>
+        <span class="theme-dot active" data-theme="amethyst" style="background:#a855f7; color:#a855f7;" onclick="setTheme('amethyst')" title="Amethyst Violet (Default)"></span>
+        <span class="theme-dot" data-theme="crimson" style="background:#ff2a5f; color:#ff2a5f;" onclick="setTheme('crimson')" title="Tactical Crimson"></span>
+        <span class="theme-dot" data-theme="emerald" style="background:#10b981; color:#10b981;" onclick="setTheme('emerald')" title="Emerald Matrix"></span>
+        <span class="theme-dot" data-theme="cobalt" style="background:#3b82f6; color:#3b82f6;" onclick="setTheme('cobalt')" title="Cobalt Sapphire"></span>
+        <span class="theme-dot" data-theme="cyan" style="background:#00f0ff; color:#00f0ff;" onclick="setTheme('cyan')" title="Electric Cyan"></span>
+        <span class="theme-dot" data-theme="titanium" style="background:#e2e8f0; color:#e2e8f0;" onclick="setTheme('titanium')" title="Titanium Platinum"></span>
+      </div>
+    </div>
+
+    <div class="clock-box">
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="date-str" id="date-str">TUE NOV 24 2026</div>
     </div>
   </header>
 
-  <div class="reactor"><canvas id="reactor" aria-hidden="true"></canvas></div>
-  <div class="state" id="state">IDLE</div>
+  <!-- Central Photorealistic Holographic Core (Isolated, Seamless Inpainted, Voice-Reactive) -->
+  <div id="reactor">
+    <div class="core-stage">
+      <img id="core-img" src="core_isolated.png" alt="Reactor Core" />
+      <canvas id="canvas"></canvas>
+    </div>
+  </div>
 
-  <div class="rail left">
-    <div class="panel-head label">TRANSCRIPT</div>
+  <!-- Left Tactical Panel: Transmission Log & Terminal Input -->
+  <div class="panel panel-left">
+    <div class="panel-head">
+      <div class="panel-title">TRANSMISSION LOG</div>
+      <div class="panel-meta">0x8F9B // REAL-TIME</div>
+      <button class="clear-btn" onclick="clearLog()">CLEAR</button>
+    </div>
+
     <div id="log"></div>
+
+    <div class="chips-row">
+      <div class="chip" data-cmd="what time is it">⏱ Time</div>
+      <div class="chip" data-cmd="why are you slow">⚡ Stats</div>
+      <div class="chip" data-cmd="what is on my clipboard">📋 Clipboard</div>
+      <div class="chip" data-cmd="take a screenshot">📸 Screen</div>
+      <div class="chip" data-cmd="open brave and open youtube">🎵 YouTube</div>
+    </div>
+
+    <div class="cmd-bar">
+      <form class="cmd-form" id="cmd-form" onsubmit="submitCommand(event)">
+        <span class="cmd-prefix">REO // &gt;</span>
+        <input type="text" id="cmd-input" class="cmd-input" placeholder="Type a prompt or command for Reo..." autocomplete="off">
+        <span class="cmd-kbd">Ctrl+K</span>
+        <button type="submit" class="cmd-btn">SEND ↵</button>
+      </form>
+    </div>
   </div>
 
-  <div class="rail right">
-    <div class="panel-head label">SYSTEM</div>
-    <div class="group" id="session"></div>
-    <div class="panel-head label">DEVICE</div>
-    <div class="group" id="device"></div>
+  <!-- Right Tactical Panel: Telemetry & Hardware Monitors -->
+  <div class="panel panel-right">
+    <div class="panel-head">
+      <div class="panel-title">SYSTEM TELEMETRY</div>
+      <div class="panel-meta">60Hz // METRICS</div>
+    </div>
+
+    <div class="telemetry-body">
+      <div class="group" id="session"></div>
+      
+      <div class="panel-head" style="margin: 4px -14px 0 -14px; padding: 6px 14px; background: rgba(0,240,255,0.04);">
+        <div class="panel-title" style="font-size: 10px;">HARDWARE STATUS</div>
+        <div class="panel-meta">HOST</div>
+      </div>
+      
+      <div class="group" id="device"></div>
+    </div>
   </div>
 
-  <footer>ESC WINDOWED &nbsp;&nbsp;&nbsp; CTRL+Q CLOSE &nbsp;&nbsp;&nbsp; SAY GOODBYE TO QUIT</footer>
+  <!-- ========================================================================= -->
+  <!-- OVERLAY VIEW 1: TOOLS CATALOG & INTERACTIVE RUNNER (231 REO TOOLS)        -->
+  <!-- ========================================================================= -->
+  <div id="view-tools" class="overlay-view">
+    <div class="view-header">
+      <div class="view-title-group">
+        <div class="view-title">SYSTEM TOOLS CATALOG</div>
+        <div class="view-subtitle" id="tools-subtitle">231 ADVANCED AGENTIC MODULES LOADED</div>
+      </div>
+      <button class="view-close-btn" onclick="switchView('core')">✕ CLOSE (ESC)</button>
+    </div>
+    <div class="view-body">
+      <div class="tools-catalog-pane">
+        <div class="tools-filter-bar">
+          <input type="text" id="tools-search-input" class="tools-search" placeholder="Filter 231 tools by name, description, capability..." oninput="onToolsFilterChange()" />
+          <div class="category-pills" id="tools-category-pills">
+            <span class="cat-pill active" data-cat="all" onclick="setCategoryFilter('all')">ALL (231)</span>
+            <span class="cat-pill" data-cat="system" onclick="setCategoryFilter('system')">SYSTEM</span>
+            <span class="cat-pill" data-cat="apps" onclick="setCategoryFilter('apps')">APPS</span>
+            <span class="cat-pill" data-cat="files" onclick="setCategoryFilter('files')">FILES</span>
+            <span class="cat-pill" data-cat="media" onclick="setCategoryFilter('media')">MEDIA</span>
+            <span class="cat-pill" data-cat="network" onclick="setCategoryFilter('network')">NETWORK</span>
+            <span class="cat-pill" data-cat="dev" onclick="setCategoryFilter('dev')">DEVELOPER</span>
+            <span class="cat-pill" data-cat="web" onclick="setCategoryFilter('web')">WEB</span>
+          </div>
+        </div>
+        <div class="tools-grid" id="tools-grid"></div>
+      </div>
+      <div class="tool-runner-pane">
+        <div id="tool-runner-empty" style="text-align: center; margin: auto; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">
+          Select any tool from the catalog to inspect schema and test execution live
+        </div>
+        <div id="tool-runner-content" style="display: none; height: 100%; flex-direction: column;">
+          <div class="tool-runner-title" id="runner-tool-name">tool_name</div>
+          <div class="tool-runner-desc" id="runner-tool-desc">Tool description here</div>
+          <div class="params-container" id="runner-params-container"></div>
+          <button class="run-tool-btn" id="run-tool-btn" onclick="executeCurrentTool()">
+            <span>⚡ EXECUTE TOOL</span>
+          </button>
+          <div class="tool-output-box">
+            <div class="tool-output-head">
+              <span id="output-latency">EXECUTION OUTPUT</span>
+              <button class="view-close-btn" style="padding: 1px 6px; font-size: 8.5px;" onclick="copyToolOutput()">COPY</button>
+            </div>
+            <pre class="tool-output-pre" id="tool-output-text">// Output will appear here upon execution...</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- OVERLAY VIEW 2: WEB STUDIO (BESPOKE GENERATED WEBSITES)                  -->
+  <!-- ========================================================================= -->
+  <div id="view-studio" class="overlay-view">
+    <div class="view-header">
+      <div class="view-title-group">
+        <div class="view-title">REO WEB STUDIO</div>
+        <div class="view-subtitle" id="studio-subtitle">BESPOKE CLIENT GENERATIONS & INTERACTIVE LIVE PREVIEWS</div>
+      </div>
+      <button class="view-close-btn" onclick="switchView('core')">✕ CLOSE (ESC)</button>
+    </div>
+    <div class="view-body">
+      <div class="studio-sidebar">
+        <div class="panel-head" style="border-radius: 0;">
+          <div class="panel-title" style="font-size: 10px;">GENERATED PROJECTS</div>
+          <button class="clear-btn" onclick="loadSites()">↻ REFRESH</button>
+        </div>
+        <div class="studio-list" id="studio-sites-list"></div>
+      </div>
+      <div class="studio-main">
+        <div class="studio-toolbar">
+          <div class="viewport-btns">
+            <button class="vp-btn active" id="vp-desktop" onclick="setStudioViewport('desktop')">🖥 DESKTOP</button>
+            <button class="vp-btn" id="vp-tablet" onclick="setStudioViewport('tablet')">📱 TABLET</button>
+            <button class="vp-btn" id="vp-mobile" onclick="setStudioViewport('mobile')">📱 MOBILE</button>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <span id="studio-site-info" style="font-family: var(--font-mono); font-size: 10px; color: var(--sky-secondary);">Select a project</span>
+            <button class="run-tool-btn" style="padding: 4px 10px; font-size: 10px;" onclick="openSelectedSiteExternally()">↗ OPEN BROWSER</button>
+          </div>
+        </div>
+        <div class="studio-iframe-wrap">
+          <iframe id="studio-iframe" class="studio-iframe" sandbox="allow-scripts allow-forms allow-same-origin allow-modals" title="Web Studio Preview"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- OVERLAY VIEW 3: AUDIT HISTORY (TELEMETRY & TOOL RUNS)                     -->
+  <!-- ========================================================================= -->
+  <div id="view-audit" class="overlay-view">
+    <div class="view-header">
+      <div class="view-title-group">
+        <div class="view-title">EXECUTION AUDIT LOG</div>
+        <div class="view-subtitle">REAL-TIME TELEMETRY TRACE FOR ALL SYSTEM ACTIONS</div>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="view-close-btn" onclick="loadAuditLog()">↻ REFRESH</button>
+        <button class="view-close-btn" onclick="switchView('core')">✕ CLOSE (ESC)</button>
+      </div>
+    </div>
+    <div class="view-body">
+      <div class="audit-body">
+        <div class="audit-metrics-row">
+          <div class="audit-metric-card">
+            <span class="audit-metric-label">TOTAL ACTIONS</span>
+            <span class="audit-metric-val" id="audit-total-count">0</span>
+          </div>
+          <div class="audit-metric-card">
+            <span class="audit-metric-label">SUCCESS RATE</span>
+            <span class="audit-metric-val" id="audit-success-rate">100%</span>
+          </div>
+          <div class="audit-metric-card">
+            <span class="audit-metric-label">AVG LATENCY</span>
+            <span class="audit-metric-val" id="audit-avg-latency">0 ms</span>
+          </div>
+        </div>
+        <div class="audit-table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th style="width: 85px;">TIME</th>
+                <th style="width: 140px;">TOOL</th>
+                <th style="width: 80px;">STATUS</th>
+                <th style="width: 90px;">DURATION</th>
+                <th>ARGUMENTS / RESULT</th>
+              </tr>
+            </thead>
+            <tbody id="audit-table-body">
+              <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                  No tool actions executed in this session yet.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- OVERLAY VIEW 4: SYSTEM CONFIG & SETTINGS                                  -->
+  <!-- ========================================================================= -->
+  <div id="view-settings" class="overlay-view">
+    <div class="view-header">
+      <div class="view-title-group">
+        <div class="view-title">SYSTEM CONFIGURATION</div>
+        <div class="view-subtitle">INTEGRATED CONTROL MATRIX (REO VOICE + SYSTEM MODULES)</div>
+      </div>
+      <button class="view-close-btn" onclick="switchView('core')">✕ CLOSE (ESC)</button>
+    </div>
+    <div class="view-body">
+      <div class="settings-body">
+        <div class="settings-card">
+          <div class="settings-card-title">COLOR SPECTRUM THEME</div>
+          <p style="font-size: 11px; color: var(--text-muted);">
+            Choose from six tactical glass themes. The glowing golden core remains locked to its signature incandescent amber.
+          </p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px;">
+            <button class="vp-btn" onclick="setTheme('amethyst')">Amethyst Violet</button>
+            <button class="vp-btn" onclick="setTheme('crimson')">Tactical Crimson</button>
+            <button class="vp-btn" onclick="setTheme('emerald')">Emerald Matrix</button>
+            <button class="vp-btn" onclick="setTheme('cobalt')">Cobalt Sapphire</button>
+            <button class="vp-btn" onclick="setTheme('cyan')">Electric Cyan</button>
+            <button class="vp-btn" onclick="setTheme('titanium')">Titanium Platinum</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">SHORTCUT MATRIX</div>
+          <table class="audit-table" style="font-size: 10.5px;">
+            <tr><td><kbd>Ctrl+Alt+R</kbd></td><td>Toggle voice wake / listen</td></tr>
+            <tr><td><kbd>Ctrl+K</kbd></td><td>Focus text command terminal</td></tr>
+            <tr><td><kbd>1</kbd></td><td>Switch to Core / Voice view</td></tr>
+            <tr><td><kbd>2</kbd></td><td>Open 231 Tools Catalog</td></tr>
+            <tr><td><kbd>3</kbd></td><td>Open Web Studio</td></tr>
+            <tr><td><kbd>4</kbd></td><td>Open Audit Log</td></tr>
+            <tr><td><kbd>5</kbd></td><td>Open Settings</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Close overlay / return to Core</td></tr>
+            <tr><td><kbd>Ctrl+Q</kbd></td><td>Quit REO application</td></tr>
+          </table>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">UNIFIED ARCHITECTURE STATUS</div>
+          <p style="font-size: 11px; color: var(--text-muted);">
+            • <b>Reo Engine:</b> Real-time voice loop, 60 FPS golden core reactor, bespoke web builders.<br>
+            • <b>Reo System Matrix:</b> 231 Pydantic async modules, system diagnostics, multi-view cockpit.<br>
+            • <b>Local Output Workspace:</b> <code style="color:var(--sky-secondary);">Desktop/reo-work</code><br>
+            • <b>Execution Pipeline:</b> Synchronous thread bridge + pywebview COM thread safe.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer Navigation Ticks -->
+  <footer>
+    <div><kbd>1</kbd> CORE &nbsp;&nbsp;&nbsp; <kbd>2</kbd> TOOLS &nbsp;&nbsp;&nbsp; <kbd>3</kbd> STUDIO &nbsp;&nbsp;&nbsp; <kbd>4</kbd> AUDIT &nbsp;&nbsp;&nbsp; <kbd>5</kbd> CONFIG &nbsp;&nbsp;&nbsp; <kbd>CTRL+K</kbd> PROMPT &nbsp;&nbsp;&nbsp; <kbd>ESC</kbd> BACK</div>
+    <div>AUTONOMOUS OPERATING ASSISTANT</div>
+  </footer>
 
 <script>
-// Ice blue at rest, because that is the colour of the thing this is meant to
-// be. Thinking goes amber: it is the one state worth spotting from across the
-// room, and warm against the cyan is the clearest signal there is without
-// changing the shape. [css accent, hue, spin, heat]
-const STATES = {
-  idle:      ["#3fb6dc", 193, 1.00, 0.66],
-  listening: ["#5fe3ff", 189, 2.10, 1.00],
-  thinking:  ["#ffb347",  34, 1.70, 0.92],
-  speaking:  ["#8ef0ff", 186, 1.30, 0.98],
+
+// System Color Themes (Preserves the 100% golden core while transforming all HUD panels & telemetry)
+const THEMES = {
+  amethyst: {
+    name: "Amethyst Violet",
+    r: 168, g: 85, b: 247,
+    secondary: "#c084fc",
+    base: "#06030b",
+    surface: "#0c0816",
+    elevated: "#140d24",
+    glass: "rgba(12, 8, 22, 0.82)",
+    glassElevated: "rgba(20, 13, 36, 0.88)"
+  },
+  crimson: {
+    name: "Tactical Crimson",
+    r: 255, g: 42, b: 95,
+    secondary: "#fb7185",
+    base: "#0a0204",
+    surface: "#140509",
+    elevated: "#220910",
+    glass: "rgba(20, 5, 9, 0.82)",
+    glassElevated: "rgba(34, 9, 16, 0.88)"
+  },
+  emerald: {
+    name: "Emerald Matrix",
+    r: 16, g: 185, b: 129,
+    secondary: "#34d399",
+    base: "#020a06",
+    surface: "#05140d",
+    elevated: "#092216",
+    glass: "rgba(5, 20, 13, 0.82)",
+    glassElevated: "rgba(9, 34, 22, 0.88)"
+  },
+  cobalt: {
+    name: "Cobalt Sapphire",
+    r: 59, g: 130, b: 246,
+    secondary: "#60a5fa",
+    base: "#020612",
+    surface: "#060e22",
+    elevated: "#0a1738",
+    glass: "rgba(6, 14, 34, 0.82)",
+    glassElevated: "rgba(10, 23, 56, 0.88)"
+  },
+  cyan: {
+    name: "Electric Cyan",
+    r: 0, g: 240, b: 255,
+    secondary: "#38bdf8",
+    base: "#02060c",
+    surface: "#070d18",
+    elevated: "#0c1527",
+    glass: "rgba(7, 13, 24, 0.78)",
+    glassElevated: "rgba(12, 21, 39, 0.85)"
+  },
+  titanium: {
+    name: "Titanium Platinum",
+    r: 226, g: 232, b: 240,
+    secondary: "#94a3b8",
+    base: "#080808",
+    surface: "#111111",
+    elevated: "#1a1a1a",
+    glass: "rgba(17, 17, 17, 0.82)",
+    glassElevated: "rgba(26, 26, 26, 0.88)"
+  }
 };
-let hue = 193, spin = 1.0, heat = 0.66;
-// Spin and heat are eased, so a state change is a surge rather than a jump
-// cut. The colour is not: easing a hue from cyan to amber walks it straight
-// through green, and reo spent the whole transition looking like a different
-// machine. A state is also the one thing worth reading instantly.
+
+function setTheme(key) {
+  const t = THEMES[key] || THEMES.amethyst;
+  const root = document.documentElement;
+  root.style.setProperty("--sys-r", t.r);
+  root.style.setProperty("--sys-g", t.g);
+  root.style.setProperty("--sys-b", t.b);
+  root.style.setProperty("--sys-secondary", t.secondary);
+  root.style.setProperty("--bg-base", t.base);
+  root.style.setProperty("--bg-surface", t.surface);
+  root.style.setProperty("--bg-surface-elevated", t.elevated);
+  root.style.setProperty("--bg-glass", t.glass);
+  root.style.setProperty("--bg-glass-elevated", t.glassElevated);
+
+  localStorage.setItem("reo-hud-theme", key);
+  document.querySelectorAll(".theme-dot").forEach(d => {
+    d.classList.toggle("active", d.dataset.theme === key);
+  });
+}
+
+// Initialize active theme (supports localStorage and URL hash like #crimson, #emerald)
+(function initTheme() {
+  const hash = window.location.hash ? window.location.hash.slice(1).toLowerCase() : "";
+  const saved = (hash && THEMES[hash]) ? hash : (localStorage.getItem("reo-hud-theme") || "amethyst");
+  setTheme(saved);
+})();
+
+// State Color Matrix (Core stays exact golden hue, UI adapts telemetry accents)
+const STATES = {
+  idle:      { color: "var(--sys-primary)", dot: "#10b981", spin: 1.00, heat: 0.85, label: "IDLE" },
+  listening: { color: "#ffa726", dot: "#ffa726", spin: 2.20, heat: 1.25, label: "LISTENING" },
+  thinking:  { color: "#38bdf8", dot: "#818cf8", spin: 1.85, heat: 1.10, label: "THINKING" },
+  speaking:  { color: "#ffb74d", dot: "#ffa726", spin: 1.50, heat: 1.15, label: "SPEAKING" },
+};
+let spin = 1.0, heat = 0.85;
 let shownSpin = spin, shownHeat = heat;
+let currentState = "idle";
+let latestMicLevel = 0.0;
 
 window.reo = {
   state(name) {
-    const [colour, h, s, hot] = STATES[name] || STATES.idle;
-    const root = document.documentElement.style;
-    root.setProperty("--accent", colour);
-    hue = h; spin = s; heat = hot;
-    document.getElementById("state").textContent = name.toUpperCase();
+    currentState = (name || "idle").toLowerCase();
+    const cfg = STATES[currentState] || STATES.idle;
+    spin = cfg.spin; heat = cfg.heat;
+    const pill = document.getElementById("status-pill");
+    const dot = document.getElementById("status-dot");
+    const stateLabel = document.getElementById("state");
+    if (stateLabel) stateLabel.textContent = cfg.label;
+    if (dot) dot.style.background = cfg.dot;
+    if (dot) dot.style.boxShadow = `0 0 10px ${cfg.dot}`;
   },
   line(who, text) {
     const log = document.getElementById("log");
     const row = document.createElement("div");
     row.className = "line " + who;
-    const label = who === "you" ? "YOU" : who === "reo" ? "REO" : "";
-    row.innerHTML = `<div class="who"></div><div class="what"></div>`;
-    row.children[0].textContent = label;
-    row.children[1].textContent = text;
+    const label = who === "you" ? "YOU" : who === "reo" ? "REO" : "SYS";
+    row.innerHTML = `
+      <div class="line-meta">
+        <span class="badge">${label}</span>
+        <button class="msg-copy-btn" title="Copy to clipboard">📋</button>
+      </div>
+      <div class="bubble"></div>
+    `;
+    row.querySelector(".bubble").textContent = text;
+    const copyBtn = row.querySelector(".msg-copy-btn");
+    copyBtn.onclick = () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          copyBtn.textContent = "✓";
+          setTimeout(() => { copyBtn.textContent = "📋"; }, 1500);
+        }).catch(() => {
+          copyBtn.textContent = "✓";
+        });
+      }
+    };
     log.appendChild(row);
-    while (log.children.length > 15) log.removeChild(log.firstChild);
+    while (log.children.length > 30) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
   },
-  subtitle(text) { document.getElementById("subtitle").textContent = text.toUpperCase(); },
-
-  // Rebuilding both panels from innerHTML eight times a second was pure
-  // waste: the values change about once a second and the DOM churn was
-  // competing with the reactor for the same main thread.
+  subtitle(text) {
+    document.getElementById("subtitle").textContent = (text || "CTRL+ALT+R TO LISTEN").toUpperCase();
+  },
   stats(session, device) {
     draw("session", session);
     draw("device", device);
+    for (const row of device) {
+      if (row[0] === "MIC") {
+        document.getElementById("audio-tag").textContent = row[1];
+        if (row.length > 2) {
+          latestMicLevel = Math.min(1.0, (row[2] || 0) / 100.0);
+        }
+        break;
+      }
+    }
   },
 };
+
+function clearLog() {
+  document.getElementById("log").innerHTML = "";
+}
 
 const drawn = {};
 function draw(id, rows) {
@@ -202,379 +1247,663 @@ function draw(id, rows) {
   drawn[id] = key;
   const host = document.getElementById(id);
   if (first || host.children.length !== rows.length) {
-    host.innerHTML = rows.map(() =>
-      `<div class="stat"><span></span><b></b></div><div class="bar" hidden><i></i></div>`
-    ).join("");
+    host.innerHTML = rows.map(() => `
+      <div class="stat-card">
+        <div class="stat"><span></span><b></b></div>
+        <div class="bar" hidden><i></i></div>
+      </div>
+    `).join("");
   }
   rows.forEach(([k, v, pct], i) => {
-    const stat = host.children[i * 2], bar = host.children[i * 2 + 1];
+    const card = host.children[i];
+    const stat = card.querySelector(".stat");
+    const bar = card.querySelector(".bar");
     stat.children[0].textContent = k;
     stat.children[1].textContent = v;
     bar.hidden = pct === undefined;
-    if (pct !== undefined) bar.children[0].style.width = pct + "%";
+    if (pct !== undefined) bar.children[0].style.width = Math.min(100, Math.max(0, pct)) + "%";
   });
 }
 
-// Escape leaves fullscreen, Ctrl+Q closes. Without these the fullscreen
-// window had no way out at all.
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    window.pywebview && pywebview.api && pywebview.api.toggle_fullscreen();
-  } else if (e.key === "q" && (e.ctrlKey || e.metaKey)) {
-    window.pywebview && pywebview.api && pywebview.api.quit();
+function submitCommand(e) {
+  if (e) e.preventDefault();
+  const input = document.getElementById("cmd-input");
+  const text = (input.value || "").trim();
+  if (!text) return;
+  input.value = "";
+  if (window.pywebview && pywebview.api && pywebview.api.send_command) {
+    pywebview.api.send_command(text);
   }
+}
+
+// Action chip triggers
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const cmd = chip.getAttribute("data-cmd");
+      if (cmd) {
+        document.getElementById("cmd-input").value = cmd;
+        submitCommand();
+      }
+    });
+  });
+
+  // Hotkeys
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      document.getElementById("cmd-input").focus();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "q") {
+      e.preventDefault();
+      if (window.pywebview && pywebview.api && pywebview.api.quit) {
+        pywebview.api.quit();
+      }
+      return;
+    }
+
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") {
+      if (e.key === "Escape") {
+        e.target.blur();
+        if (currentActiveView !== "core") switchView("core");
+      }
+      return;
+    }
+
+    if (e.key === "1") switchView("core");
+    else if (e.key === "2") switchView("tools");
+    else if (e.key === "3") switchView("studio");
+    else if (e.key === "4") switchView("audit");
+    else if (e.key === "5") switchView("settings");
+    else if (e.key === "Escape") switchView("core");
+  });
 });
 
-// The page pulls from python rather than python pushing into the page:
-// WebView2 only accepts calls on its own thread, and pushing from a worker
-// filled the console with COM errors.
-let polling = false;
-async function poll() {
-  if (polling || !window.pywebview || !pywebview.api) return;
-  polling = true;
-  try {
-    const d = await pywebview.api.poll();
-    for (const e of d.events) {
-      if (e[0] === "state") reo.state(e[1]);
-      else if (e[0] === "line") reo.line(e[1], e[2]);
-    }
-    reo.stats(d.session, d.device);
-    if (d.subtitle) reo.subtitle(d.subtitle);
-  } catch (err) {
-    window.__pollError = String(err);   // surfaced, not swallowed
+// =========================================================================
+// MULTI-VIEW COCKPIT CONTROLLER (REO CORE + 231 SYSTEM MODULES + STUDIO)
+// =========================================================================
+let currentActiveView = "core";
+let allToolsList = [];
+let selectedTool = null;
+let currentCategoryFilter = "all";
+let allSitesList = [];
+let selectedSite = null;
+
+function switchView(viewName) {
+  currentActiveView = viewName;
+  document.querySelectorAll(".nav-tab").forEach(tab => {
+    tab.classList.toggle("active", tab.dataset.view === viewName);
+  });
+  document.querySelectorAll(".overlay-view").forEach(view => {
+    view.classList.remove("active");
+  });
+
+  if (viewName !== "core") {
+    const target = document.getElementById("view-" + viewName);
+    if (target) target.classList.add("active");
   }
-  polling = false;
+
+  if (viewName === "tools") {
+    if (allToolsList.length === 0) loadTools();
+  } else if (viewName === "studio") {
+    loadSites();
+  } else if (viewName === "audit") {
+    loadAuditLog();
+  }
 }
-setInterval(poll, 120);
 
+// ---- TOOLS CATALOG ENGINE ----
+async function loadTools() {
+  if (window.pywebview && pywebview.api && pywebview.api.get_jarvis_tools) {
+    try {
+      allToolsList = await pywebview.api.get_jarvis_tools();
+      const countEl = document.getElementById("nav-tools-count");
+      if (countEl) countEl.textContent = allToolsList.length;
+      const subEl = document.getElementById("tools-subtitle");
+      if (subEl) subEl.textContent = `${allToolsList.length} ADVANCED AGENTIC MODULES LOADED`;
+      renderTools();
+    } catch (e) {
+      console.error("Failed to load tools:", e);
+    }
+  }
+}
 
-// ---- the reactor ----------------------------------------------------------
-// Six layers, and the whole effect is in them disagreeing: the body is still,
-// the instrument rings turn at four different rates, two of them backwards,
-// and the orbits are tilted out of the plane so the thing has a near side.
-// A single ring turning on its own is a loading spinner.
-(() => {
-  const canvas = document.getElementById("reactor");
-  if (!canvas) return;
+function getToolCategory(name) {
+  if (name.startsWith("system_") || name.startsWith("power_") || name.startsWith("os_")) return "system";
+  if (name.startsWith("apps_") || name.startsWith("window_") || name.startsWith("screen_")) return "apps";
+  if (name.startsWith("fs_") || name.startsWith("file_") || name.startsWith("dir_") || name.startsWith("pdf_") || name.startsWith("docx_")) return "files";
+  if (name.startsWith("media_") || name.startsWith("audio_") || name.startsWith("volume_")) return "media";
+  if (name.startsWith("net_") || name.startsWith("network_") || name.startsWith("dns_") || name.startsWith("port_")) return "network";
+  if (name.startsWith("git_") || name.startsWith("shell_") || name.startsWith("code_") || name.startsWith("dev_") || name.startsWith("pip_")) return "dev";
+  if (name.startsWith("browser_") || name.startsWith("web_") || name.startsWith("url_")) return "web";
+  return "system";
+}
+
+function setCategoryFilter(cat) {
+  currentCategoryFilter = cat;
+  document.querySelectorAll("#tools-category-pills .cat-pill").forEach(pill => {
+    pill.classList.toggle("active", pill.dataset.cat === cat);
+  });
+  renderTools();
+}
+
+function onToolsFilterChange() {
+  renderTools();
+}
+
+function renderTools() {
+  const grid = document.getElementById("tools-grid");
+  if (!grid) return;
+  const search = (document.getElementById("tools-search-input").value || "").toLowerCase().trim();
+
+  const filtered = allToolsList.filter(t => {
+    const cat = getToolCategory(t.name);
+    if (currentCategoryFilter !== "all" && cat !== currentCategoryFilter) return false;
+    if (search) {
+      return t.name.toLowerCase().includes(search) || (t.description || "").toLowerCase().includes(search);
+    }
+    return true;
+  });
+
+  grid.innerHTML = filtered.map(t => {
+    const isSel = selectedTool && selectedTool.name === t.name;
+    const cat = getToolCategory(t.name);
+    return `
+      <div class="tool-card ${isSel ? 'selected' : ''}" onclick="selectTool('${t.name}')">
+        <div class="tool-card-head">
+          <span class="tool-card-name">${t.name}</span>
+          <span class="tool-card-badge">${cat.toUpperCase()}</span>
+        </div>
+        <div class="tool-card-desc">${t.description || 'No description provided.'}</div>
+      </div>
+    `;
+  }).join("");
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); font-family: var(--font-mono); padding: 40px;">No tools matching "${search}"</div>`;
+  }
+}
+
+function selectTool(name) {
+  const tool = allToolsList.find(t => t.name === name);
+  if (!tool) return;
+  selectedTool = tool;
+  renderTools();
+
+  document.getElementById("tool-runner-empty").style.display = "none";
+  const runner = document.getElementById("tool-runner-content");
+  runner.style.display = "flex";
+
+  document.getElementById("runner-tool-name").textContent = tool.name;
+  document.getElementById("runner-tool-desc").textContent = tool.description || "No description.";
+
+  const container = document.getElementById("runner-params-container");
+  container.innerHTML = "";
+
+  const schema = tool.input_schema || {};
+  const props = schema.properties || {};
+  const required = schema.required || [];
+
+  const keys = Object.keys(props);
+  if (keys.length === 0) {
+    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); padding: 4px 0;">No parameters required for this tool.</div>`;
+  } else {
+    keys.forEach(k => {
+      const p = props[k];
+      const isReq = required.includes(k);
+      const group = document.createElement("div");
+      group.className = "param-group";
+      group.innerHTML = `
+        <label class="param-label" for="param-${k}">
+          <span>${k} <small style="color:var(--text-muted)">(${p.type || 'any'})</small></span>
+          ${isReq ? '<span class="req">*required</span>' : ''}
+        </label>
+        <input type="${p.type === 'integer' || p.type === 'number' ? 'number' : 'text'}"
+               id="param-${k}" class="param-input"
+               placeholder="${p.description || k}"
+               value="${p.default !== undefined ? p.default : ''}">
+      `;
+      container.appendChild(group);
+    });
+  }
+
+  document.getElementById("tool-output-text").textContent = "// Click EXECUTE TOOL to run...";
+  document.getElementById("output-latency").textContent = "EXECUTION OUTPUT";
+}
+
+async function executeCurrentTool() {
+  if (!selectedTool) return;
+  const btn = document.getElementById("run-tool-btn");
+  const outputEl = document.getElementById("tool-output-text");
+  const latencyEl = document.getElementById("output-latency");
+
+  btn.disabled = true;
+  btn.innerHTML = `<span>⏳ RUNNING...</span>`;
+  outputEl.textContent = "Executing " + selectedTool.name + "...";
+
+  const schema = selectedTool.input_schema || {};
+  const props = schema.properties || {};
+  const args = {};
+
+  Object.keys(props).forEach(k => {
+    const el = document.getElementById("param-" + k);
+    if (el) {
+      const val = el.value.trim();
+      const p = props[k];
+      if (val !== "") {
+        if (p.type === "integer") args[k] = parseInt(val, 10);
+        else if (p.type === "number") args[k] = parseFloat(val);
+        else if (p.type === "boolean") args[k] = (val.toLowerCase() === "true" || val === "1");
+        else {
+          try {
+            if (val.startsWith("{") || val.startsWith("[")) args[k] = JSON.parse(val);
+            else args[k] = val;
+          } catch (_) {
+            args[k] = val;
+          }
+        }
+      }
+    }
+  });
+
+  const t0 = performance.now();
+  try {
+    if (window.pywebview && pywebview.api && pywebview.api.execute_tool) {
+      const res = await pywebview.api.execute_tool(selectedTool.name, args);
+      const elapsed = (performance.now() - t0).toFixed(1);
+      latencyEl.textContent = `OUTPUT (${elapsed} ms)`;
+
+      try {
+        const parsed = JSON.parse(res);
+        outputEl.textContent = JSON.stringify(parsed, null, 2);
+      } catch (_) {
+        outputEl.textContent = res;
+      }
+    }
+  } catch (err) {
+    outputEl.textContent = "Error executing tool: " + err;
+    latencyEl.textContent = "EXECUTION FAILED";
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<span>⚡ EXECUTE TOOL</span>`;
+  }
+}
+
+function copyToolOutput() {
+  const text = document.getElementById("tool-output-text").textContent;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text);
+  }
+}
+
+// ---- WEB STUDIO ENGINE ----
+async function loadSites() {
+  if (window.pywebview && pywebview.api && pywebview.api.list_generated_sites) {
+    try {
+      allSitesList = await pywebview.api.list_generated_sites();
+      const listEl = document.getElementById("studio-sites-list");
+      if (!listEl) return;
+      if (allSitesList.length === 0) {
+        listEl.innerHTML = `<div style="padding: 16px; color: var(--text-muted); font-size: 11px;">No generated sites found in reo-work.</div>`;
+        return;
+      }
+      listEl.innerHTML = allSitesList.map(s => {
+        const isSel = selectedSite && selectedSite.name === s.name;
+        return `
+          <div class="site-card ${isSel ? 'selected' : ''}" onclick="selectSite('${s.name}')">
+            <div class="site-name">${s.name}</div>
+            <div class="site-meta">${s.size_kb} KB • ${s.modified}</div>
+          </div>
+        `;
+      }).join("");
+
+      if (!selectedSite && allSitesList.length > 0) {
+        selectSite(allSitesList[0].name);
+      }
+    } catch (e) {
+      console.error("Failed to load sites:", e);
+    }
+  }
+}
+
+async function selectSite(name) {
+  const site = allSitesList.find(s => s.name === name);
+  if (!site) return;
+  selectedSite = site;
+
+  document.querySelectorAll(".site-card").forEach(c => {
+    c.classList.toggle("selected", c.querySelector(".site-name").textContent === name);
+  });
+
+  document.getElementById("studio-site-info").textContent = `${site.name} (${site.size_kb} KB)`;
+
+  if (window.pywebview && pywebview.api && pywebview.api.get_site_html) {
+    try {
+      const html = await pywebview.api.get_site_html(name);
+      const frame = document.getElementById("studio-iframe");
+      frame.srcdoc = html;
+    } catch (e) {
+      console.error("Failed to load site html:", e);
+    }
+  }
+}
+
+function openSelectedSiteExternally() {
+  if (selectedSite && window.pywebview && pywebview.api && pywebview.api.open_site) {
+    pywebview.api.open_site(selectedSite.name);
+  }
+}
+
+function setStudioViewport(mode) {
+  const frame = document.getElementById("studio-iframe");
+  document.querySelectorAll(".vp-btn").forEach(b => b.classList.remove("active"));
+  const btn = document.getElementById("vp-" + mode);
+  if (btn) btn.classList.add("active");
+
+  if (mode === "desktop") frame.style.width = "100%";
+  else if (mode === "tablet") frame.style.width = "768px";
+  else if (mode === "mobile") frame.style.width = "375px";
+}
+
+// ---- AUDIT LOG ENGINE ----
+async function loadAuditLog() {
+  if (window.pywebview && pywebview.api && pywebview.api.get_audit_log) {
+    try {
+      const logs = await pywebview.api.get_audit_log();
+      const tbody = document.getElementById("audit-table-body");
+      if (!tbody) return;
+
+      document.getElementById("audit-total-count").textContent = logs.length;
+      if (logs.length > 0) {
+        const successes = logs.filter(l => l.status === "success").length;
+        const rate = Math.round((successes / logs.length) * 100);
+        document.getElementById("audit-success-rate").textContent = rate + "%";
+        const avg = Math.round(logs.reduce((acc, l) => acc + (l.duration_ms || 0), 0) / logs.length);
+        document.getElementById("audit-avg-latency").textContent = avg + " ms";
+
+        tbody.innerHTML = logs.map(l => {
+          const isOk = l.status === "success";
+          const argsStr = JSON.stringify(l.args || {});
+          return `
+            <tr>
+              <td style="color:var(--text-muted);">${l.timestamp}</td>
+              <td style="color:var(--text-white); font-weight:700;">${l.tool}</td>
+              <td><span class="audit-status-badge ${isOk ? 'ok' : 'err'}">${isOk ? 'OK' : 'ERR'}</span></td>
+              <td style="color:var(--sky-secondary);">${l.duration_ms} ms</td>
+              <td style="color:var(--text-muted); font-size:10px;">
+                <span style="color:var(--cyan-primary);">${argsStr}</span> → ${l.result || ''}
+              </td>
+            </tr>
+          `;
+        }).join("");
+      } else {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;">No tool actions executed in this session yet.</td></tr>`;
+      }
+    } catch (e) {
+      console.error("Failed to load audit:", e);
+    }
+  }
+}
+
+// Update Digital Clock
+setInterval(() => {
+  const now = new Date();
+  document.getElementById("clock").textContent = now.toTimeString().split(" ")[0];
+  const dStr = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "2-digit", year: "numeric" });
+  document.getElementById("date-str").textContent = dStr.toUpperCase();
+}, 500);
+
+// Polling loop to communicate with Python Bridge
+async function poll() {
+  if (window.pywebview && pywebview.api && pywebview.api.poll) {
+    try {
+      const data = await pywebview.api.poll();
+      if (data) {
+        if (data.events) {
+          for (const ev of data.events) {
+            if (ev[0] === "state") window.reo.state(ev[1]);
+            else if (ev[0] === "line") window.reo.line(ev[1], ev[2]);
+          }
+        }
+        if (data.subtitle) window.reo.subtitle(data.subtitle);
+        if (data.session || data.device) window.reo.stats(data.session || [], data.device || []);
+      }
+    } catch (e) {}
+  }
+  setTimeout(poll, 250);
+}
+setTimeout(poll, 400);
+
+// =========================================================================
+// 3D HOLOGRAPHIC GOLDEN CORE CANVAS ENGINE (Pure Vector Reference Match)
+// =========================================================================
+(function() {
+  const canvas = document.getElementById("canvas");
   const ctx = canvas.getContext("2d", { alpha: true });
 
-  // Same arrangement every launch, so reo does not look like a different
-  // machine each time it starts.
-  let seed = 20261115;
-  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const span = (a, b) => a + rnd() * (b - a);
+  const FOCAL = 3.2;
 
-  const FOCAL = 3.6;                   // how much perspective the orbits get
+  // 3D Perspective Projection Math
+  function project(x, y, z, yaw, pitch, roll, cx, cy, R) {
+    let cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    let x1 = x * cyaw + z * syaw;
+    let y1 = y;
+    let z1 = -x * syaw + z * cyaw;
 
-  // Three orbits, each in its own tilted plane. Held as two orthonormal
-  // vectors rather than angles: the point on the ring is then just
-  // u*cos + v*sin, and the depth of it falls out of the z component.
-  function plane(tilt, lean) {
-    const ct = Math.cos(tilt), st = Math.sin(tilt);
-    const cl = Math.cos(lean), sl = Math.sin(lean);
+    let cp = Math.cos(pitch), sp = Math.sin(pitch);
+    let x2 = x1;
+    let y2 = y1 * cp - z1 * sp;
+    let z2 = y1 * sp + z1 * cp;
+
+    let cr = Math.cos(roll), sr = Math.sin(roll);
+    let x3 = x2 * cr - y2 * sr;
+    let y3 = x2 * sr + y2 * cr;
+    let z3 = z2;
+
+    let depth = (z3 + 1.0) / 2.0;
+    let k = (FOCAL / (FOCAL - z3 * 0.88)) * R;
     return {
-      u: [cl, sl * st, -sl * ct],
-      v: [-sl, cl * st, -cl * ct],
+      px: cx + x3 * k,
+      py: cy - y3 * k,
+      z: z3,
+      depth: depth,
+      k: k
     };
   }
-  const ORBITS = [
-    { ...plane(1.14, 0.20), r: 1.00, rate: -0.11, width: 1.3, bright: 0.38 },
-    { ...plane(0.46, -0.42), r: 0.88, rate: 0.17, width: 1.1, bright: 0.30 },
-    { ...plane(1.42, 0.68), r: 0.74, rate: -0.26, width: 0.9, bright: 0.22 },
-  ];
-  const ORBIT_ARCS = 14;               // chunks per ring, so depth can vary
 
-  // The graduated scale. Every fifth mark is longer, every twentieth longer
-  // still - the detail that reads as an instrument rather than a decoration.
-  const TICKS = 200;
+  // Generate Constellation Surface Nodes
+  let seed = 77;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const NODES = Array.from({ length: 280 }, () => {
+    const theta = rnd() * Math.PI * 2;
+    const phi = Math.acos(2 * rnd() - 1);
+    const r = 0.98 + (rnd() - 0.5) * 0.05;
+    return {
+      x: r * Math.sin(phi) * Math.cos(theta),
+      y: r * Math.sin(phi) * Math.sin(theta),
+      z: r * Math.cos(phi),
+      size: 0.9 + rnd() * 2.0,
+      pulseSpeed: 1.0 + rnd() * 2.5,
+      phase: rnd() * Math.PI * 2,
+    };
+  });
 
-  // The coils: the part that makes it a reactor and not a dial. They sit on
-  // the body, which does not turn.
-  const COILS = 18;
-
-  // Light falling in. Respawned at the rim, so it never runs out.
+  // Swirling Golden Core Motes (Volumetric Ambient Photons)
   const MOTES = Array.from({ length: 300 }, () => ({
-    a: rnd() * Math.PI * 2,
-    r: span(0.34, 1.12),
-    speed: span(0.22, 0.62) * (rnd() < 0.5 ? -1 : 1),
-    fall: span(0.035, 0.12),
-    size: span(0.9, 2.1),
-    bright: span(0.25, 1),
+    theta: rnd() * Math.PI * 2,
+    phi: Math.acos(2 * rnd() - 1),
+    r: 0.15 + rnd() * 0.85,
+    speedTheta: (0.12 + rnd() * 0.28) * (rnd() < 0.5 ? 1 : -1),
+    speedPhi: (0.04 + rnd() * 0.12) * (rnd() < 0.5 ? 1 : -1),
+    size: 0.8 + rnd() * 1.8,
+    bright: 0.35 + rnd() * 0.65,
   }));
 
   let width = 0, height = 0;
   function fit() {
-    const box = canvas.getBoundingClientRect();
-    if (box.width < 2 || box.height < 2) return;   // laid out but not yet sized
-    // Capping the ratio matters: at 2x this is four times the fill, and his
-    // screen is 2560 across.
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-    width = Math.max(1, Math.round(box.width));
-    height = Math.max(1, Math.round(box.height));
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    const stage = document.querySelector(".core-stage");
+    const box = stage ? stage.getBoundingClientRect() : { width: 960, height: 960 };
+    const w = Math.max(1, Math.round(box.width || 960));
+    const h = Math.max(1, Math.round(box.height || 960));
+    const ratio = Math.min(window.devicePixelRatio || 1, 2.0);
+    width = w;
+    height = h;
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
   fit();
   addEventListener("resize", fit);
-  // The size comes from min(66vh, 52vw), and at the moment this script runs
-  // the box can still measure nothing - which left the canvas one pixel
-  // square and the reactor invisible. The observer fires as soon as the
-  // layout knows, and again whenever the window changes.
-  if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
 
-  let turn = 0, breath = 0, last = performance.now(), running = true, due = 0;
-  const FRAME = 1000 / 30;            // 30fps is plenty and halves the work
+  let turn = 0, breath = 0, last = performance.now();
+  const FRAME = 1000 / 30;
+  let due = 0;
+  let currentScale = 1.0;
+  let targetScale = 1.0;
+  let mouseTiltX = 0, mouseTiltY = 0;
+  let targetTiltX = 0, targetTiltY = 0;
+  const coreImg = document.getElementById("core-img");
+
+  window.addEventListener("mousemove", (e) => {
+    const normX = (e.clientX / window.innerWidth) - 0.5;
+    const normY = (e.clientY / window.innerHeight) - 0.5;
+    targetTiltX = -normY * 10;
+    targetTiltY = normX * 14;
+  });
 
   function frame(now) {
-    if (!running) return;
     const dt = Math.min(now - last, 100);
     last = now;
     const seconds = dt / 1000;
-    // Chase the state rather than snapping to it.
-    const k = Math.min(1, seconds * 3.2);
+    const k = Math.min(1, seconds * 3.4);
     shownSpin += (spin - shownSpin) * k;
     shownHeat += (heat - shownHeat) * k;
-    turn += seconds * 0.22 * shownSpin;
+    turn += seconds * 0.40 * shownSpin;
     breath += seconds;
-    for (const m of MOTES) {
-      m.a += seconds * m.speed * shownSpin * 0.5;
-      m.r -= seconds * m.fall * shownSpin * 0.45;
-      if (m.r < 0.30) { m.r = span(1.02, 1.16); m.a = rnd() * Math.PI * 2; }
+
+    // Dynamic large/small scaling whenever Reo or the user talks:
+    // The canvas frame remains 100% stationary; only the glowing holographic core expands & contracts!
+    if (currentState === "speaking") {
+      // Reo speaking aloud: rhythmically expands and contracts with speech cadence
+      targetScale = 1.0 + 0.09 * Math.sin(breath * 5.8) + 0.04 * Math.sin(breath * 2.6);
+    } else if (currentState === "listening") {
+      // User speaking / listening: expands & contracts in response to voice and mic energy
+      const voicePulse = 0.08 * Math.sin(breath * 4.4);
+      const audioEnergy = (latestMicLevel || 0) * 0.18;
+      targetScale = 1.0 + voicePulse + audioEnergy;
+    } else if (currentState === "thinking") {
+      targetScale = 1.0 + 0.03 * Math.sin(breath * 3.5);
+    } else {
+      targetScale = 1.0 + 0.008 * Math.sin(breath * 1.2);
     }
+
+    currentScale += (targetScale - currentScale) * Math.min(1.0, seconds * 8.0);
+    mouseTiltX += (targetTiltX - mouseTiltX) * Math.min(1.0, seconds * 4.0);
+    mouseTiltY += (targetTiltY - mouseTiltY) * Math.min(1.0, seconds * 4.0);
+    if (coreImg) {
+      coreImg.style.transform = `perspective(1200px) rotateX(${mouseTiltX.toFixed(2)}deg) rotateY(${mouseTiltY.toFixed(2)}deg) scale(${currentScale.toFixed(4)})`;
+    }
+
+    // Update motes
+    for (const m of MOTES) {
+      m.theta += seconds * m.speedTheta * shownSpin;
+      m.phi += seconds * m.speedPhi * shownSpin;
+      if (m.phi < 0) m.phi += Math.PI;
+      if (m.phi > Math.PI) m.phi -= Math.PI;
+    }
+
     due -= dt;
     if (due <= 0) { due = FRAME; paint(); }
     requestAnimationFrame(frame);
   }
 
-  const ink = (h, l, a) => "hsla(" + h.toFixed(1) + ", 95%, " + l.toFixed(1) +
-                           "%, " + Math.max(0, a).toFixed(3) + ")";
+  // Exact Incandescent Golden Amber Ink (Reference 1:1 Palette)
+  const goldInk = (l, a) => `hsla(39, 98%, ${Math.min(99, Math.max(18, l)).toFixed(1)}%, ${Math.max(0, a).toFixed(3)})`;
+  const coreInk = (l, a) => `hsla(44, 100%, ${Math.min(99, Math.max(28, l)).toFixed(1)}%, ${Math.max(0, a).toFixed(3)})`;
 
   function paint() {
     if (width < 2 || height < 2) return;
     const cx = width / 2, cy = height / 2;
-    const R = Math.min(width, height) * 0.46;
-    const H = hue, heat = shownHeat;
-    // One slow breath under everything, so the core is never quite static.
-    const pulse = 0.88 + 0.12 * Math.sin(breath * 1.5);
+    const R = Math.min(width, height) * 0.44;
+    const hVal = shownHeat;
+    const pulse = 0.92 + 0.08 * Math.sin(breath * 1.8);
 
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
 
-    // --- 1. the tilted orbits, behind the body ---------------------------
-    for (const o of ORBITS) {
-      const phase = turn * o.rate * 6;
-      for (let c = 0; c < ORBIT_ARCS; c++) {
-        const from = phase + (c / ORBIT_ARCS) * Math.PI * 2;
-        const to = phase + ((c + 0.86) / ORBIT_ARCS) * Math.PI * 2;
-        const mid = (from + to) / 2;
-        // Depth of the middle of this chunk decides the whole chunk. Per
-        // point alpha would mean one stroke per segment, which is the cost
-        // this shape exists to avoid.
-        const depth = (o.u[2] * Math.cos(mid) + o.v[2] * Math.sin(mid) + 1) / 2;
-        const alpha = o.bright * (0.06 + depth * depth * 0.94) * heat;
-        if (alpha < 0.012) continue;
-        ctx.beginPath();
-        for (let i = 0; i <= 8; i++) {
-          const a = from + (to - from) * (i / 8);
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const z = o.u[2] * ca + o.v[2] * sa;
-          const k = (FOCAL / (FOCAL - z)) * o.r * R;
-          ctx.lineTo(cx + (o.u[0] * ca + o.v[0] * sa) * k,
-                     cy - (o.u[1] * ca + o.v[1] * sa) * k);
-        }
-        ctx.strokeStyle = ink(H + depth * 8, 46 + depth * 36, alpha);
-        ctx.lineWidth = o.width * (0.7 + depth * 0.6);
-        ctx.stroke();
-      }
-    }
-
-    // The rim: one thin circle right at the edge, which closes the whole
-    // composition. Without it the outermost thing is a tilted orbit and the
-    // reactor has no outside.
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * 1.0, 0, Math.PI * 2);
-    ctx.strokeStyle = ink(H, 58, 0.17 * heat);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // --- 2. the graduated scale ------------------------------------------
-    // Two paths for two hundred marks: the short ones and the long ones.
-    const scale = -turn * 0.42;
-    for (const [every, len, lightness, alpha, wide] of
-         [[1, 0.030, 52, 0.30, 1.0], [5, 0.055, 68, 0.52, 1.1], [20, 0.085, 92, 0.85, 1.4]]) {
-      ctx.beginPath();
-      for (let i = 0; i < TICKS; i++) {
-        if (i % every !== 0) continue;
-        if (every === 1 && i % 5 === 0) continue;
-        if (every === 5 && i % 20 === 0) continue;
-        const a = scale + (i / TICKS) * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const r0 = R * 0.905, r1 = R * (0.905 + len);
-        ctx.moveTo(cx + ca * r0, cy + sa * r0);
-        ctx.lineTo(cx + ca * r1, cy + sa * r1);
-      }
-      ctx.strokeStyle = ink(H, lightness, alpha * heat);
-      ctx.lineWidth = wide;
-      ctx.stroke();
-    }
-
-    // --- 3. segmented arcs, turning against each other -------------------
-    for (const [radius, count, fill, rate, wide, light, alpha] of
-         [[0.985, 3, 0.26, 0.30, 2.0, 74, 0.55],
-          [0.845, 5, 0.12, -0.52, 1.4, 62, 0.42],
-          [0.700, 2, 0.34, 0.74, 1.1, 58, 0.30]]) {
-      // `fill` is how much of the whole circle each segment covers, so the
-      // gaps are what is left over: three segments of 0.26 leaves eighty
-      // degrees of air, which is what stops it reading as a solid ring.
-      const base = turn * rate * 6;
-      ctx.lineWidth = wide;
-      ctx.strokeStyle = ink(H, light, alpha * heat);
-      for (let i = 0; i < count; i++) {
-        const from = base + (i / count) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * radius, from, from + fill * Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    // --- 4. the sweep: a bright head with a fading tail ------------------
-    const head = turn * 2.4;
-    for (let i = 0; i < 9; i++) {
-      const a = head - i * 0.055;
-      const alpha = (1 - i / 9) ** 2 * 0.5 * heat;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 0.905, a - 0.055, a);
-      ctx.strokeStyle = ink(H + 6, 76 - i * 2, alpha);
-      ctx.lineWidth = 2.6 - i * 0.18;
-      ctx.stroke();
-    }
-
-    // --- 5. the body: windings round a hub -------------------------------
-    // Still, while everything measuring it turns. A reactor that spins is a
-    // spinner; the stillness is what makes the rest read as instrumentation.
-    //
-    // Eighteen narrow windings rather than twelve fat ones: fat wedges came
-    // out looking like the teeth of a cog, and the thing they are meant to
-    // be is wire. Each is brightest at its inner edge, where the core is.
-    const inner = R * 0.425, outer = R * 0.605;
-    for (let i = 0; i < COILS; i++) {
-      const mid = (i / COILS) * Math.PI * 2 - Math.PI / 2;
-      const half = (Math.PI / COILS) * 0.60;
-      const lift = 0.78 + 0.22 * Math.sin(breath * 1.5 + i * 0.42);
-      ctx.beginPath();
-      ctx.arc(cx, cy, inner, mid - half, mid + half);
-      ctx.arc(cx, cy, outer, mid + half, mid - half, true);
-      ctx.closePath();
-      const wedge = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
-      wedge.addColorStop(0, ink(H + 12, 84, 0.52 * heat * lift));
-      wedge.addColorStop(0.42, ink(H + 4, 60, 0.17 * heat * lift));
-      wedge.addColorStop(1, ink(H - 4, 46, 0.035 * heat));
-      ctx.fillStyle = wedge;
-      ctx.fill();
-      ctx.strokeStyle = ink(H + 6, 74, 0.26 * heat * lift);
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-    }
-
-    // The rings that pin the windings down, and the containment ring the
-    // core sits inside. That one is the brightest circle on the screen: it
-    // is the edge of the bit that is actually glowing.
-    for (const [radius, wide, light, alpha] of
-         [[0.425, 1.1, 72, 0.44], [0.605, 1.1, 68, 0.40],
-          [0.305, 2.0, 96, 0.92], [0.272, 0.9, 74, 0.34]]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * radius, 0, Math.PI * 2);
-      ctx.strokeStyle = ink(H, light, alpha * heat);
-      ctx.lineWidth = wide;
-      ctx.stroke();
-    }
-
-    // The triangle. One shape, dead centre, perfectly still - and the single
-    // most recognisable thing about the object this is meant to be. It also
-    // gives the eye something with a straight edge among all the circles.
-    const tri = R * 0.185;
-    ctx.beginPath();
-    for (let i = 0; i < 3; i++) {
-      const a = -Math.PI / 2 + (i / 3) * Math.PI * 2;
-      ctx.lineTo(cx + Math.cos(a) * tri, cy + Math.sin(a) * tri);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = ink(H + 16, 98, 0.80 * heat * pulse);
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.fillStyle = ink(H + 14, 92, 0.10 * heat * pulse);
-    ctx.fill();
-
-    // --- 6. light falling in ---------------------------------------------
+    // 1. Swirling Ambient Golden Photons
     for (const m of MOTES) {
-      const r = m.r * R;
-      const fade = Math.min(1, (m.r - 0.30) * 3.4);       // dies into the core
-      const alpha = m.bright * fade * 0.75 * heat;
-      if (alpha < 0.02) continue;
-      ctx.fillStyle = ink(H + 12, 70 + m.bright * 26, alpha);
-      ctx.fillRect(cx + Math.cos(m.a) * r, cy + Math.sin(m.a) * r, m.size, m.size);
+      const x = m.r * Math.sin(m.phi) * Math.cos(m.theta);
+      const y = m.r * Math.sin(m.phi) * Math.sin(m.theta);
+      const z = m.r * Math.cos(m.phi);
+
+      const pt = project(x, y, z, turn * 0.28, 0.36, 0.16, cx, cy, R);
+      if (pt.depth <= 0.12) continue;
+
+      ctx.fillStyle = goldInk(80 + pt.depth * 18, m.bright * pt.depth * 0.70 * hVal);
+      ctx.beginPath();
+      ctx.arc(pt.px, pt.py, m.size * (0.6 + pt.depth * 0.6), 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // --- 7. the core, burning out to white -------------------------------
-    // Out as far as the windings, so the light looks like it is coming
-    // from in there and spilling through them, rather than stopping short
-    // and leaving a ring of dead space the way it did at 0.355.
-    const core = R * 0.46 * (0.94 + 0.06 * pulse);
-    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, core);
-    glow.addColorStop(0, ink(H + 16, 100, 0.95 * heat));
-    glow.addColorStop(0.09, ink(H + 12, 92, 0.72 * heat));
-    glow.addColorStop(0.24, ink(H + 6, 70, 0.30 * heat));
-    glow.addColorStop(0.52, ink(H, 56, 0.07 * heat));
-    glow.addColorStop(1, ink(H, 50, 0));
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(cx, cy, core, 0, Math.PI * 2);
-    ctx.fill();
+    // 2. Dynamic Audio Spectrum Ring (Voice-reactive orbital frequency arcs)
+    const audioEnergy = (latestMicLevel || 0) * 1.5;
+    const ringRadius = R * 0.96;
+    const barCount = 48;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < barCount; i++) {
+      const angle = (i / barCount) * Math.PI * 2 + turn * 0.15;
+      const freq = Math.sin(angle * 4 + breath * 3) * 0.5 + 0.5;
+      const barLen = 5 + (freq * 10 + audioEnergy * 22) * (currentState === "listening" || currentState === "speaking" ? 1.4 : 0.35);
+      const x1 = cx + Math.cos(angle) * ringRadius;
+      const y1 = cy + Math.sin(angle) * ringRadius;
+      const x2 = cx + Math.cos(angle) * (ringRadius + barLen);
+      const y2 = cy + Math.sin(angle) * (ringRadius + barLen);
 
-    // and the flare off it: four spokes, which is what a bright point does
-    // to a lens and the cheapest honest way to say "this is very bright"
-    ctx.lineCap = "butt";
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i / 4) * Math.PI * 2;
-      const reach = R * (0.30 + 0.10 * pulse);
-      const flare = ctx.createLinearGradient(cx, cy, cx + Math.cos(a) * reach,
-                                             cy + Math.sin(a) * reach);
-      flare.addColorStop(0, ink(H + 12, 96, 0.34 * heat));
-      flare.addColorStop(1, ink(H, 70, 0));
-      ctx.strokeStyle = flare;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = goldInk(75 + freq * 15, (0.22 + audioEnergy * 0.45) * hVal);
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
       ctx.stroke();
     }
-    ctx.lineCap = "round";
 
-    ctx.globalCompositeOperation = "source-over";
+    // 3. Central Stellar Singularity Glow (Dynamic voice-reactive pulse on the core itself)
+    const corePulse = Math.max(0, currentScale - 1.0) * 3.2;
+    const coreR = R * (0.11 + corePulse * 0.06 + 0.02 * Math.sin(breath * 2.2)) * pulse;
+    const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 2.8);
+    coreGrad.addColorStop(0, "rgba(255, 245, 215, 0.85)");
+    coreGrad.addColorStop(0.25, goldInk(80, (0.55 + corePulse * 0.20) * hVal));
+    coreGrad.addColorStop(0.60, goldInk(60, 0.18 * hVal));
+    coreGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warm Central Point
+    ctx.fillStyle = "rgba(255, 248, 225, 0.92)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Horizontal Anamorphic Lens Flare Beam (Voice-reactive breadth)
+    const beamW = R * (1.9 + corePulse * 0.6);
+    const beamH = 2.4 + corePulse * 0.8;
+    const flareGrad = ctx.createLinearGradient(cx - beamW / 2, cy, cx + beamW / 2, cy);
+    flareGrad.addColorStop(0, "transparent");
+    flareGrad.addColorStop(0.35, goldInk(75, 0.24 * hVal));
+    flareGrad.addColorStop(0.50, "rgba(255, 245, 220, 0.68)");
+    flareGrad.addColorStop(0.65, goldInk(75, 0.24 * hVal));
+    flareGrad.addColorStop(1, "transparent");
+
+    ctx.fillStyle = flareGrad;
+    ctx.fillRect(cx - beamW / 2, cy - beamH / 2, beamW, beamH);
   }
 
-  // Nothing to draw into a window nobody can see.
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      running = false;
-    } else if (!running) {
-      running = true; last = performance.now(); requestAnimationFrame(frame);
-    }
-  });
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    paint();
-  } else {
-    requestAnimationFrame(frame);
-  }
+  requestAnimationFrame(frame);
 })();
-
-setInterval(() => {
-  const now = new Date();
-  document.getElementById("clock").textContent = now.toLocaleTimeString("en-GB");
-  document.getElementById("date").textContent = now.toDateString().toUpperCase();
-}, 1000);
 </script>
 </body>
 </html>

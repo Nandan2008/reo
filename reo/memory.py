@@ -114,12 +114,18 @@ class Memory:
         three names for him and picked whichever it liked. A fact that opens
         the same way as one already held is a correction of it, not another
         one to keep beside it.
+
+        Facts with fewer than 3 words compare on whatever words they have,
+        so "User: Nandan" and "User: Byron" still supersede each other.
         """
-        opening = " ".join(fact.lower().split()[:3])
-        if len(opening.split()) < 3:
+        words = fact.lower().split()
+        if not words:
             return None
+        # Compare up to the first 3 words, or all words if fewer than 3.
+        n = min(3, len(words))
+        opening = " ".join(words[:n])
         for existing in self.facts:
-            if " ".join(existing["text"].lower().split()[:3]) == opening:
+            if " ".join(existing["text"].lower().split()[:n]) == opening:
                 return existing
         return None
 

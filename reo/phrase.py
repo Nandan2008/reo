@@ -16,6 +16,7 @@ import numpy as np
 import sounddevice as sd
 
 from . import config
+from .listen import open_input_stream, pick_input_device
 
 FRAME = 1280          # 80ms at 16kHz, the frame size the models expect
 RATE = 16000
@@ -36,8 +37,8 @@ class PhraseListener:
 
     def wait(self) -> str:
         """Block until the phrase is heard, then return what was said after it."""
-        with sd.InputStream(samplerate=RATE, channels=1,
-                            dtype="int16", blocksize=FRAME) as stream:
+        with open_input_stream(samplerate=RATE, channels=1,
+                               dtype="int16", blocksize=FRAME) as stream:
             while True:
                 frame, _ = stream.read(FRAME)
                 score = self.model.predict(frame.flatten())[self.key]

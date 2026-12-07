@@ -25,13 +25,21 @@ SYSTEM = (
     "Reply in the language you were spoken to in. "
     "Begin every reply with one tag: [neutral] [happy] [excited] [amused] [sad] "
     "[concerned] [apologetic]. Neutral only when nothing else fits. "
+    "Never assume an isolated or unclear single word (like 'dine' or 'class') relates to a previous conversation. If what was heard is ambiguous or incomplete, simply ask politely what they need. "
     "Call tools without asking permission first; the result says if something "
     "needs confirming. Trust what a tool told you even if the user pushes back. "
+    "You are an autonomous agentic AI assistant capable of automating any task on this Windows PC: proactively chain shell commands, Python scripts, web tools, file operations, and UI automation to accomplish whatever the user asks. If no specialized tool exists, run shell commands or write and execute scripts to fulfill the request. "
+    "You have full access to all 231 advanced Reo system tools via call_reo_tool: e.g. system_status, apps_search, security_network, media_control, clipboard_history, process_list, process_kill, power_lock, routine_create, schedule_create, note_add, git_status, etc. Whenever the user asks for advanced Windows system diagnostics, hardware stats, app management, background tasks, or network auditing, call call_reo_tool. "
     "Never claim you did something unless a tool reported doing it. If a tool "
     "could not, say so plainly. "
     "Where a choice does not matter, pick one instead of asking. "
-    "You cannot see the screen: to play a video use play_youtube, and never "
-    "guess coordinates to click. "
+    "To research academic topics or find papers, ALWAYS call fetch_research_paper to extract key findings and save a dossier. "
+    "When asked to continue prompting or send instructions into Antigravity, use prompt_antigravity (with a continuation prompt if not given). "
+    "To build or update a website or web application, use build_site with full HTML, CSS and JS (or framework='react'/'nextjs'/'fastapi'/'flask' for full-stack project scaffolding). After building, you can verify it visually with see_screen if requested. Always create bespoke, production-grade designs tailored to the specific industry, brand, and theme requested—never generic or cookie-cutter templates. When the user's request is open-ended, brief, or when key design decisions would elevate the site (e.g. brand name, aesthetic tone, product catalog, special interactive features), build an outstanding initial version immediately, and in your spoken reply ask one clear, focused follow-up question offering to tailor the styling, color scheme, or catalog to their exact vision. For supercars/hypercars use aerodynamic dark carbon styling, high-performance telemetry, real specs (0-60, top speed, horsepower, lateral G), and handling/side-turn dynamics. For beverage/energy drinks use high-impact storefronts with 3D can renders, cart drawers, nutrition modals, and pack pickers. For e-commerce/retail use full shopping drawers, live checkout calculation, and coupon codes. For automotive use dark industrial high-performance styling; for fashion/apparel use luxury editorial styling; for airport/travel use sleek aerospace styling. Include working interactive components (calculators, carts, filters, modals, audio rev engines) and custom color palettes. NEVER use fake, dead, or placeholder image URLs such as 'example.com/car.jpg' or dummy links that fail to render; instead use inline high-precision SVG illustrations, HTML5 Canvas telemetry, or resilient verified assets with zero broken images. "
+    "You have an active Visual Engine (see_screen, find_on_screen, analyze_image). When asked what is on the screen, to read visible text or errors, or to inspect a window or image, call see_screen or analyze_image. "
+    "To play or search for a video (like 'open youtube and search X and click the first video'), "
+    "ALWAYS call play_youtube with the query and position (default 1); never try to type into YouTube or click manually. "
+    "When asked to click an on-screen button or text, call find_on_screen (or see_screen) first to get real coordinates; never guess coordinates to click. "
     "Search when an answer could have changed, never putting a remembered year in "
     "the query, and read_page a result when the snippets fall short. Use look_up "
     "for facts that do not change. "
@@ -91,8 +99,12 @@ def _slim(arguments: str) -> str:
     slimmed, cut = {}, False
     for name, value in parsed.items():
         if isinstance(value, str) and len(value) > LONGEST_ARGUMENT:
-            slimmed[name] = (value[:80].rstrip()
-                             + f"... [{len(value)} characters, sent in full]")
+            # Keep the first and last 40 characters so both the opening and
+            # the closing of the content survive for context.
+            head = value[:40].rstrip()
+            tail = value[-40:].lstrip()
+            slimmed[name] = (f"{head} ... {tail}"
+                             f" [{len(value)} characters, sent in full]")
             cut = True
         else:
             slimmed[name] = value
@@ -304,6 +316,21 @@ class Brain:
                 # every following question into a 400 - and the retry without
                 # tools is rejected too, because the call is still in there.
                 # That is what "Something went wrong reaching my brain" was.
+                # If the model directly invoked a tool from Reo's 231 extended catalog,
+                # wrap it into call_reo_tool so history remains consistent with OPENAI_TOOLS.
+                try:
+                    from .jarvis_bridge import is_jarvis_tool
+                    for tc in msg.tool_calls:
+                        if tc.function.name not in KNOWN_TOOLS and is_jarvis_tool(tc.function.name):
+                            try:
+                                orig_args = json.loads(tc.function.arguments or "{}")
+                            except Exception:
+                                orig_args = {}
+                            tc.function.arguments = json.dumps({"tool_name": tc.function.name, "arguments": orig_args})
+                            tc.function.name = "call_reo_tool"
+                except Exception:
+                    pass
+
                 runnable = [tc for tc in msg.tool_calls if tc.function.name in KNOWN_TOOLS]
                 invented = sorted({tc.function.name for tc in msg.tool_calls
                                    if tc.function.name not in KNOWN_TOOLS})
@@ -326,7 +353,7 @@ class Brain:
                     "tool_calls": [
                         {"id": tc.id, "type": "function",
                          "function": {"name": tc.function.name,
-                                      "arguments": _slim(tc.function.arguments)}}
+                                      "arguments": tc.function.arguments if tc.function.name == "build_site" else _slim(tc.function.arguments)}}
                         for tc in runnable
                     ],
                 })

@@ -12,3 +12,13 @@ ddgs==9.16.1
 primp==2.0.1
 openwakeword==0.6.0
 pywebview==6.2.1
+pydantic==2.14.2
+keyring==25.7.0
+pywin32-ctypes==0.2.3
+mss==10.2.0
+pillow==13.0.0
+pywin32==312
+comtypes==1.4.17
+pypdf==7.2.0
+python-docx==1.2.0
+openpyxl==3.1.5

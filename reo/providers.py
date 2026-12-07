@@ -43,8 +43,10 @@ KNOWN = {
 OLLAMA = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 # Asking costs a local round trip, so the answer is kept for a while. Long
 # enough that it is not asked per reply, short enough that starting ollama
-# after reo does not mean restarting reo.
+# after reo does not mean restarting reo.  A negative result uses a shorter
+# recheck so starting Ollama after reo is discovered within seconds.
 LOCAL_RECHECK = 120.0
+LOCAL_RECHECK_MISS = 15.0
 _local_seen: tuple[float, object] = (0.0, False)
 
 
@@ -88,7 +90,8 @@ def local(env=None) -> Provider | None:
     """Ollama as a provider, if it is running here with a usable model."""
     global _local_seen
     when, found = _local_seen
-    if time.time() - when > LOCAL_RECHECK:
+    recheck = LOCAL_RECHECK if found else LOCAL_RECHECK_MISS
+    if time.time() - when > recheck:
         name = local_model(env)
         found = Provider("ollama", "ollama-needs-no-key",
                          OLLAMA + "/v1", name) if name else None

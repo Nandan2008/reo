@@ -122,6 +122,13 @@ class HearingHim(unittest.TestCase):
         self.listener.language, self.listener.detected = "en", True
         self.listener.missed = ""
         self.listener.voice.reset()
+        self.listener._guess = None
+        if getattr(self.listener, "_model_lock", None) is not None and self.listener._model_lock.locked():
+            try:
+                if self.listener._model_lock.acquire(timeout=15.0):
+                    self.listener._model_lock.release()
+            except Exception:
+                pass
 
     def part(self, span):
         start, end = span
@@ -152,7 +159,7 @@ class HearingHim(unittest.TestCase):
             # Let the room play into the ring, the way it does while reo is
             # waiting to be asked for something.
             deadline = time.time() + 10
-            while card.at < len(head) and time.time() < deadline:
+            while mic._pumped * SIZE < len(head) and time.time() < deadline:
                 time.sleep(0.002)
 
             if press_again_after is not None:

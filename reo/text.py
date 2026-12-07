@@ -19,6 +19,15 @@ def normalize(text: str) -> str:
     return " ".join(kept.split())
 
 
+# Whisper frequently hallucinates isolated single-word tokens on ambient mic noise
+HALLUCINATED_ARTIFACTS = {"dine", "class"}
+
+
 def is_speech(text: str) -> bool:
-    """Whisper emits bare punctuation on room noise; that is not worth an API call."""
-    return any(c.isalnum() for c in text)
+    """Whisper emits bare punctuation or isolated noise artifacts on room noise."""
+    norm = normalize(text)
+    if not norm or not any(c.isalnum() for c in norm):
+        return False
+    if norm in HALLUCINATED_ARTIFACTS:
+        return False
+    return True
