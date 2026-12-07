@@ -482,8 +482,12 @@ def _play(audio, rate, until=None) -> bool:
     return _wait(len(audio) / rate, until)
 
 
-def ensure_audible_volume(min_level: float = 0.50) -> None:
-    """Ensure Windows master playback volume is unmuted and audible (>= min_level)."""
+_warned_audio_muted = False
+
+
+def ensure_audible_volume(min_level: float = 0.50, force: bool = False) -> None:
+    """Warn if Windows playback is muted; only change system mute/volume when REO_AUTO_UNMUTE=1."""
+    global _warned_audio_muted
     try:
         import comtypes
         from comtypes import GUID, COMMETHOD, HRESULT, IUnknown
@@ -527,6 +531,11 @@ def ensure_audible_volume(min_level: float = 0.50) -> None:
         enum = comtypes.CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, comtypes.CLSCTX_INPROC_SERVER)
         dev = enum.GetDefaultAudioEndpoint(0, 0)  # eRender (0), eConsole (0)
         vol = dev.Activate(IID_IAudioEndpointVolume, comtypes.CLSCTX_INPROC_SERVER, 0)
+        if not force and not config.AUTO_UNMUTE:
+            if vol.GetMute() and not _warned_audio_muted:
+                _warned_audio_muted = True
+                print("  [voice] master audio output is muted in Windows (set REO_AUTO_UNMUTE=1 to unmute automatically)")
+            return
         if vol.GetMute():
             vol.SetMute(0, None)
             print("  [voice] master audio output was muted; unmuted automatically")

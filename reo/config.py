@@ -172,6 +172,9 @@ ALLOW_SHELL = os.getenv("REO_ALLOW_SHELL", "0") not in ("0", "false", "no")
 # only click where it is told - coordinates you give it, or ones a tool
 # reported back. It is told never to guess.
 ALLOW_MOUSE = os.getenv("REO_ALLOW_MOUSE", "1") not in ("0", "false", "no")
+# Respect Windows mute/volume controls by default. Set REO_AUTO_UNMUTE=1 to let
+# reo automatically unmute speakers/mic and raise low volume on launch or reply.
+AUTO_UNMUTE = os.getenv("REO_AUTO_UNMUTE", "0") not in ("0", "false", "no")
 # The one folder reo may write into. On the Desktop on purpose: a file he
 # cannot find is the same as no file. Everything reo writes lands here, and
 # a name that would land anywhere else is refused rather than tidied up.

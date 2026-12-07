@@ -51,7 +51,7 @@ class Bridge:
         """Unmute recording endpoint if muted in Windows."""
         try:
             from .listen import ensure_unmuted
-            return ensure_unmuted()
+            return ensure_unmuted(force=True)
         except Exception:
             return False
 

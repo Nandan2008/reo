@@ -5413,5 +5413,50 @@ class MicDeviceSelection(unittest.TestCase):
             self.assertEqual(opened_devices, [99, None])
 
 
+class ChromeEchoAndGlitchFixes(unittest.TestCase):
+    def test_short_window_title_extracts_app_name(self):
+        from reo import apps
+        full_title = (
+            "Nandan2008/reo: A voice assistant that runs on your own Windows laptop. "
+            "Hold a key, say something, it answers out loud. - Google Chrome"
+        )
+        with mock.patch("reo.apps._powershell", return_value=f"FOCUSED:{full_title}"):
+            msg = apps.open_app("Google Chrome")
+        self.assertEqual(msg, "Google Chrome was already open, so reo brought it to the front.")
+
+    def test_fuzzy_echo_rejection_catches_whisper_mishearings(self):
+        speak_module._last_words = (
+            "Google Chrome was already open, so reo brought it to the front."
+        )
+        speak_module._went_quiet = time.time()
+        self.assertTrue(
+            main._my_own_voice(
+                "Google Chrome was already open so Rio bought it to the front end of it"
+            )
+        )
+        self.assertFalse(main._my_own_voice("open youtube"))
+        self.assertFalse(main._my_own_voice("google artificial intelligence"))
+
+    def test_bare_google_guard_ignores_conversational_sentences(self):
+        with mock.patch("reo.tools.open_website", lambda s: f"Opened https://{s}"):
+            self.assertIsNone(
+                fastpath.answer(
+                    "Google Chrome was already open so Rio bought it to the front end of it"
+                )
+            )
+            self.assertIsNone(fastpath.answer("google chrome is not responding"))
+            self.assertEqual(
+                fastpath.answer("google artificial intelligence"),
+                "Opened https://google.com/search?q=artificial+intelligence",
+            )
+            self.assertEqual(
+                fastpath.answer("search chrome echo bug on google"),
+                "Opened https://google.com/search?q=chrome+echo+bug",
+            )
+
+    def test_auto_unmute_defaults_off(self):
+        self.assertFalse(config.AUTO_UNMUTE)
+
+
 if __name__ == "__main__":
     unittest.main()

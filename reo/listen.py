@@ -69,8 +69,12 @@ def list_input_devices():
     return inputs
 
 
-def ensure_unmuted() -> bool:
-    """If running on Windows and the default recording endpoint is muted, unmute it."""
+_warned_mic_muted = False
+
+
+def ensure_unmuted(force: bool = False) -> bool:
+    """If running on Windows and the default recording endpoint is muted, unmute when permitted."""
+    global _warned_mic_muted
     try:
         import comtypes
         from comtypes import GUID, COMMETHOD, HRESULT, IUnknown
@@ -115,6 +119,11 @@ def ensure_unmuted() -> bool:
         dev = enum.GetDefaultAudioEndpoint(1, 1)  # capture, console
         vol = dev.Activate(IID_IAudioEndpointVolume, comtypes.CLSCTX_INPROC_SERVER, 0)
         if vol.GetMute():
+            if not force and not config.AUTO_UNMUTE:
+                if not _warned_mic_muted:
+                    _warned_mic_muted = True
+                    print("  [listen] microphone is muted in Windows (set REO_AUTO_UNMUTE=1 to unmute automatically)")
+                return False
             vol.SetMute(0, None)
             print("  [listen] microphone was muted in Windows; unmuted it automatically")
             return True

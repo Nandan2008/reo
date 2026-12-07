@@ -396,10 +396,24 @@ def _prompt_ag(match):
     return prompt_antigravity(prompt)
 
 
-def _google(match):
+_GOOGLE_APPS = {
+    "chrome", "docs", "drive", "maps", "meet", "earth", "keep",
+    "photos", "translate", "calendar", "sheets", "slides", "classroom",
+}
+_SENTENCE_WORDS = {
+    "was", "were", "is", "are", "isnt", "arent", "wasnt", "werent",
+    "didnt", "wont", "cant", "bought", "brought", "already", "said", "told",
+}
+
+
+def _google(match, bare: bool = False):
     query = (match.groupdict().get("query") or "").strip()
     if not query:
         return None
+    if bare:
+        words = query.split()
+        if words[0] in _GOOGLE_APPS or len(words) > 6 or any(w in _SENTENCE_WORDS for w in words):
+            return None
     import urllib.parse
     from .tools import open_website
     encoded = urllib.parse.quote_plus(query)
@@ -579,7 +593,7 @@ DOES = [
      _youtube),
     (r"(?:take|capture|grab)(?: me)?(?: a)? (?:screenshot|screen capture|screen)", _screenshot),
     (r"(?:search|look up|find)(?: for)? (?P<query>.+?) (?:on|in) google", _google),
-    (r"google (?P<query>[a-z0-9 -]+)", _google),
+    (r"google (?P<query>[a-z0-9 -]+)", lambda m: _google(m, bare=True)),
     (r"search google for (?P<query>.+)", _google),
     # Compound opening of multiple apps/sites
     # e.g. "open brave browser and open youtube in it open brave browser"

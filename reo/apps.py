@@ -74,6 +74,24 @@ def list_apps() -> str:
     return "\n".join(names[:120]) if names else "Could not read the app list."
 
 
+def _short_window_title(title: str, requested_name: str = "") -> str:
+    """Keep focused window titles concise so TTS does not read full tab titles."""
+    clean = " ".join((title or "").split())
+    if len(clean) <= 45:
+        return clean
+    for sep in (" - ", " — ", " | "):
+        if sep in clean:
+            parts = [p.strip() for p in clean.split(sep) if p.strip()]
+            if parts:
+                req = (requested_name or "").strip().lower()
+                if req:
+                    for part in reversed(parts):
+                        if req in part.lower():
+                            return part
+                return parts[-1]
+    return clean[:42].rstrip() + "..."
+
+
 def open_app(name: str) -> str:
     """Focus the program if it is running, otherwise start it."""
     if not name:
@@ -90,7 +108,8 @@ def open_app(name: str) -> str:
         return ("Several apps match that, so nothing was opened. Ask which:\n"
                 + "\n".join(result[5:].split("|")))
     if result.startswith("FOCUSED:"):
-        return f'{result[8:]} was already open, so reo brought it to the front.'
+        app_label = _short_window_title(result[8:], name)
+        return f'{app_label} was already open, so reo brought it to the front.'
     if result.startswith("STARTED:"):
         return f"Opened {result[8:]}."
     return f"Could not open it: {result[:200]}"

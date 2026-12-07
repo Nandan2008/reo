@@ -104,7 +104,29 @@ def _my_own_voice(text: str) -> bool:
         return False
     if time.time() - voice._went_quiet > ECHO_WINDOW:
         return False
-    return heard in said
+    if heard in said:
+        return True
+
+    # Whisper frequently turns speaker bleed into near-homophones or adds trailing
+    # filler words (e.g. "reo brought it to the front" -> "rio bought it to the front end of it").
+    from difflib import SequenceMatcher
+
+    heard_words = heard.split()
+    said_words = said.split()
+    if len(heard_words) < 4 or len(said_words) < 4:
+        return False
+
+    matcher = SequenceMatcher(None, heard_words, said_words, autojunk=False)
+    matched = sum(size for _, _, size in matcher.get_matching_blocks())
+    # Check remaining unmatched gaps in order for slight STT misspellings (rio/reo, bought/brought)
+    i_prev = j_prev = 0
+    for i, j, size in matcher.get_matching_blocks():
+        for hw, sw in zip(heard_words[i_prev:i], said_words[j_prev:j]):
+            if hw != sw and SequenceMatcher(None, hw, sw).ratio() >= 0.66:
+                matched += 1
+        i_prev, j_prev = i + size, j + size
+
+    return (matched / len(heard_words)) >= 0.60
 
 
 def _learn_his_voice(listener, ui, toggle, cut_in) -> None:
