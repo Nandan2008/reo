@@ -313,13 +313,15 @@ def _interrupt_watch(toggle):
     return lambda: toggle.presses != pressed
 
 
-def _said(reply, ui, toggle, cut_in) -> float:
+def _said(reply, ui, toggle, cut_in, mic=None) -> float:
     """Say it, and hand the floor straight back if he cut in.
 
     A reply to a misheard question used to have to be sat through to the end.
     Now a press stops it mid-word and starts recording, because interrupting
     means he wants to say something, not that he wants to be asked again.
     """
+    from . import speak as voice
+
     started = time.time()
     cut_off = speak(reply, ui, until=cut_in)
     if cut_off:
@@ -328,6 +330,15 @@ def _said(reply, ui, toggle, cut_in) -> float:
             ui.line("note", "(cut off - go on)")
         if toggle is not None:
             toggle.listen_now()
+    elif toggle is not None and getattr(toggle, "listening", False):
+        # Allow soundcard/room tail to fade before hotkey mode re-arms live recording
+        # unless the user presses the hotkey to cut in immediately.
+        while voice.talking() and getattr(toggle, "listening", False):
+            if cut_in and cut_in():
+                break
+            time.sleep(0.04)
+        if mic is not None and hasattr(mic, "flush"):
+            mic.flush()
     return time.time() - started
 
 
@@ -360,8 +371,10 @@ def handle(brain, text: str, ui=None, heard_in: float = 0.0, listener=None,
         text = brain.unanswered
         print(f"  (asking again: {text})")
 
+    mic = getattr(listener, "mic", None)
+
     if normalize(text) in HEARING_CHECK and listener is not None:
-        spoke = _said(listener.how_i_hear_you(), ui, toggle, cut_in)
+        spoke = _said(listener.how_i_hear_you(), ui, toggle, cut_in, mic=mic)
         stats.add_reply(heard_in, 0.0, spoke, used_model=False)
         print(f"  [time] {_heard_detail(heard_in, listener)}  "
               f"answered directly (no model)  spoke {spoke:.1f}s")
@@ -373,7 +386,7 @@ def handle(brain, text: str, ui=None, heard_in: float = 0.0, listener=None,
 
     if normalize(text) in FORGET_VOICE:
         from .voiceprint import voiceprint
-        _said(voiceprint.forget(), ui, toggle, cut_in)
+        _said(voiceprint.forget(), ui, toggle, cut_in, mic=mic)
         return True
 
     if normalize(text) in EXIT_PHRASES:
@@ -398,7 +411,7 @@ def handle(brain, text: str, ui=None, heard_in: float = 0.0, listener=None,
         ui.set_state("thinking")
     quick = fastpath.answer(text)
     if quick is not None:
-        spoke = _said(quick, ui, toggle, cut_in)
+        spoke = _said(quick, ui, toggle, cut_in, mic=mic)
         # keep the exchange in history, or a follow-up loses the thread
         brain.history.append({"role": "user", "content": text})
         brain.history.append({"role": "assistant", "content": quick})
@@ -428,7 +441,7 @@ def handle(brain, text: str, ui=None, heard_in: float = 0.0, listener=None,
         brain.unanswered = None
     thought = time.time() - started
 
-    spoke = _said(reply or "Done.", ui, toggle, cut_in)
+    spoke = _said(reply or "Done.", ui, toggle, cut_in, mic=mic)
     # What was said out loud, not the string the model produced: the kept
     # conversation was holding "[neutral] She lives in Bangalore.", and that
     # tag then came back into the next session as something reo had said.

@@ -5457,6 +5457,27 @@ class ChromeEchoAndGlitchFixes(unittest.TestCase):
     def test_auto_unmute_defaults_off(self):
         self.assertFalse(config.AUTO_UNMUTE)
 
+    def test_mic_flush_and_speaking_preroll_discard(self):
+        from reo import listen
+        mic = listen.Microphone(keep_open=True)
+        mic._recent.append("fake_block")
+        with mock.patch.object(listen.Microphone, "open", return_value=True), \
+             mock.patch("reo.listen.speaking", return_value=True):
+            before = mic.start()
+        self.assertEqual(before, [])
+        mic._recent.append("fake_block_2")
+        mic.flush()
+        self.assertEqual(len(mic._recent), 0)
+
+    def test_said_waits_for_settle_and_flushes_mic(self):
+        mic = mock.Mock()
+        toggle = SimpleNamespace(listening=True, listen_now=lambda: None)
+        calls = iter([True, False])
+        with mock.patch.object(main, "speak", return_value=False), \
+             mock.patch.object(speak_module, "talking", side_effect=lambda: next(calls, False)):
+            main._said("Done.", None, toggle, None, mic=mic)
+        mic.flush.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

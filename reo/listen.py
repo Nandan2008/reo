@@ -341,13 +341,18 @@ class Microphone:
         if self._stream is stream:
             self._stream = None
 
+    def flush(self) -> None:
+        """Drop any pre-roll audio buffered in the ring."""
+        with self._lock:
+            self._recent.clear()
+
     def start(self):
         """Begin a recording. Returns the audio from just before it, or None
         when there is no microphone to record from."""
         if not self.open():
             return None
         with self._lock:
-            before = list(self._recent)
+            before = [] if speaking() else list(self._recent)
             self._recent.clear()
             self._live = queue.Queue()
         return before

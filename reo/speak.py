@@ -47,7 +47,7 @@ _orpheus_retry_after = 0.0   # time.time() after which Orpheus may be retried
 #
 # The settle is for the sound card: a little of the clip is still on its way
 # out when the call to play it returns.
-SETTLE = 0.2
+SETTLE = 0.6
 _talking = threading.Event()
 _went_quiet = 0.0
 _last_words = ""
